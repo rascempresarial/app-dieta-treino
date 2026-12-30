@@ -14,16 +14,41 @@
 <meta name="apple-mobile-web-app-title" content="FitClub">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body data-theme="personal">
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="assets/gifs.js"></script>
-<script src="app.js"></script>
+<script src="assets/gifs.js?v=5"></script>
+<script src="app.js?v=5"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // Nova versão assume na hora: recarrega uma única vez quando o
+  // service worker novo passa a controlar a página.
+  let recarregou = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (recarregou) return;
+    if (sessionStorage.getItem('fitclub-sw-reload') === '5') return;
+    recarregou = true;
+    sessionStorage.setItem('fitclub-sw-reload', '5');
+    location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => {
+        reg.update().catch(() => {});
+        reg.addEventListener('updatefound', () => {
+          const novo = reg.installing;
+          if (!novo) return;
+          novo.addEventListener('statechange', () => {
+            if (novo.state === 'installed' && navigator.serviceWorker.controller) {
+              novo.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      })
+      .catch(() => {});
+  });
 }
 </script>
 </body>
