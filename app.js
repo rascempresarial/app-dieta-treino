@@ -739,46 +739,62 @@ function photoFlow(w, minutes){
   $('#photo-none').onclick = () => make(null);
 }
 function buildShareCard(w, minutes, img){
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  // Story 1080x1920 (9:16): foto em cover com crop centralizado, sem distorcer.
+  // Áreas seguras do Instagram: nada essencial nos ~250px do topo nem nos
+  // ~280px da base, onde ficam perfil, resposta e ações do story.
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   const nutri = S.theme === 'nutri';
   const accent = nutri ? '#e2607f' : '#d9f24f';
   const dark = nutri ? '#33262a' : '#0b0d0c';
   if (img) {
-    const scale = Math.max(1080/img.width, 1350/img.height);
-    x.drawImage(img, (1080 - img.width*scale)/2, (1350 - img.height*scale)/2, img.width*scale, img.height*scale);
-    const g = x.createLinearGradient(0, 620, 0, 1350);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.88)');
-    x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    const scale = Math.max(W/img.width, H/img.height);
+    x.drawImage(img, (W - img.width*scale)/2, (H - img.height*scale)/2, img.width*scale, img.height*scale);
+    const gTop = x.createLinearGradient(0, 0, 0, 560);
+    gTop.addColorStop(0, 'rgba(0,0,0,.55)'); gTop.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gTop; x.fillRect(0, 0, W, 560);
+    const g = x.createLinearGradient(0, 980, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.92)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
   } else {
-    x.fillStyle = nutri ? '#fdf1f3' : '#0b0d0c'; x.fillRect(0,0,1080,1350);
-    x.fillStyle = accent; x.beginPath(); x.arc(880, 240, 300, 0, 7); x.fill();
+    x.fillStyle = nutri ? '#fdf1f3' : '#0b0d0c'; x.fillRect(0,0,W,H);
+    x.fillStyle = accent; x.beginPath(); x.arc(900, 430, 340, 0, 7); x.fill();
     x.fillStyle = nutri ? 'rgba(226,96,127,.25)' : 'rgba(217,242,79,.18)';
-    x.beginPath(); x.arc(140, 1080, 260, 0, 7); x.fill();
+    x.beginPath(); x.arc(120, 1450, 300, 0, 7); x.fill();
   }
   const ink = img || !nutri ? '#ffffff' : dark;
+  // Marca dentro da área segura superior (abaixo da interface do story).
   x.fillStyle = accent;
-  x.beginPath(); x.roundRect(64, 64, 430, 64, 32); x.fill();
+  x.beginPath(); x.roundRect(72, 292, 430, 72, 36); x.fill();
   x.fillStyle = nutri && !img ? '#ffffff' : '#11150f';
-  x.font = '800 30px -apple-system, sans-serif'; x.fillText('FITCLUB', 96, 106);
-  x.fillStyle = ink; x.font = '900 96px -apple-system, sans-serif';
-  x.fillText('Treino', 64, 1010); x.fillText('finalizado!', 64, 1112);
-  x.font = '700 44px -apple-system, sans-serif'; x.fillStyle = accent;
-  x.fillText(w + ' · ' + minutes + ' min', 64, 1184);
-  x.font = '600 38px -apple-system, sans-serif'; x.fillStyle = ink;
-  x.fillText('Ofensiva: ' + S.streaks.gym + ' treinos seguidos · ' +
-    new Date().toLocaleDateString('pt-BR'), 64, 1246);
+  x.font = '800 34px -apple-system, sans-serif'; x.fillText('FITCLUB', 108, 340);
+  // Bloco de informações no terço inferior, terminando antes da área de resposta.
+  x.fillStyle = accent; x.font = '900 34px -apple-system, sans-serif';
+  x.fillText('MAIS UM TREINO', 72, 1212);
+  x.fillStyle = ink; x.font = '900 108px -apple-system, sans-serif';
+  x.fillText('Treino', 72, 1324); x.fillText('finalizado!', 72, 1438);
+  x.font = '800 48px -apple-system, sans-serif'; x.fillStyle = accent;
+  x.fillText(w + ' · ' + minutes + ' min', 72, 1518);
+  x.font = '600 40px -apple-system, sans-serif'; x.fillStyle = ink;
+  x.fillText('Ofensiva: ' + S.streaks.gym + ' ' + (S.streaks.gym === 1 ? 'treino seguido' : 'treinos seguidos'), 72, 1584);
+  const recent = BADGES.filter(b => S.badges[b[0]])
+    .sort((a,b) => String(S.badges[b[0]]).localeCompare(String(S.badges[a[0]])))[0];
+  x.font = '600 36px -apple-system, sans-serif';
+  x.fillText((recent ? 'Insígnia: ' + recent[1] + ' · ' : '') +
+    new Date().toLocaleDateString('pt-BR'), 72, 1644);
   const url = c.toDataURL('image/png');
   $('#share-area').innerHTML = `
-    <img class="share-preview" src="${url}" alt="Card do treino finalizado">
+    <img class="share-preview" src="${url}" alt="Card do treino finalizado em formato story 1080 por 1920">
+    <p class="muted small" style="text-align:center">Story 1080×1920, pronto para o Instagram.</p>
     <button class="btn" id="share-btn">${icon('share')} Compartilhar card</button>
-    <a class="btn secondary" id="download-btn" href="${url}" download="treino-finalizado.png" style="margin-top:10px;text-decoration:none">${icon('download')} Baixar imagem</a>
+    <a class="btn secondary" id="download-btn" href="${url}" download="fitclub-story.png" style="margin-top:10px;text-decoration:none">${icon('download')} Baixar imagem</a>
     <button class="btn ghost" id="share-done" style="margin-top:10px">Voltar para Hoje</button>`;
   $('#share-area').scrollIntoView?.({behavior:'smooth'});
   $('#share-btn').onclick = async () => {
     try {
       const blob = await (await fetch(url)).blob();
-      const file = new File([blob], 'treino-finalizado.png', {type:'image/png'});
+      const file = new File([blob], 'fitclub-story.png', {type:'image/png'});
       if (navigator.canShare && navigator.canShare({files:[file]}))
         await navigator.share({files:[file], title:'Treino finalizado', text:'Mais um treino finalizado no FitClub.'});
       else toast('Compartilhamento direto não disponível aqui. Baixe a imagem.');
