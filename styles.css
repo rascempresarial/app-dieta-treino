@@ -408,3 +408,28 @@ body[data-theme="nutri"] .emotion-fx-face{background:#f3b7c6;color:#2b1c21;box-s
   .emotion.on .emotion-face,.emotion-fx,.emotion-fx-card,.emotion-fx-face{animation:none}
   .emotion-confetti,.emotion-hug,.emotion-ring{display:none}
 }
+
+
+/* ===== Pop-up de perfil ===== */
+.profile-card-pop{padding-top:30px}
+.profile-avatar-big{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink);font-size:36px;font-weight:900;
+  box-shadow:0 0 0 12px var(--accent-soft),0 0 44px var(--accent-soft);animation:breathOrb 3.2s ease-in-out infinite}
+body[data-theme="nutri"] .profile-avatar-big{background:#f3b7c6;color:#2b1c21;
+  box-shadow:0 0 0 12px rgba(243,183,198,.32),0 0 44px rgba(243,183,198,.65)}
+.profile-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 12px}
+.profile-stats>div{background:var(--surface-2);border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;gap:3px}
+.profile-stats strong{font-size:22px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.profile-stats span{font-size:11px;font-weight:700;color:var(--muted);line-height:1.25}
+.profile-badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 8px}
+.profile-badge{display:inline-flex;align-items:center;gap:7px;background:var(--accent-soft);color:var(--ink);
+  border-radius:999px;padding:7px 12px 7px 8px;font-size:12.5px;font-weight:800;font-family:inherit}
+.profile-badge:active{transform:scale(.96)}
+.profile-badge-medal{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(145deg,#f6c453,#e08a00);color:#fff;flex:0 0 26px}
+.profile-badge-medal svg{width:15px;height:15px}
+.profile-note{color:var(--muted);font-size:13.5px;line-height:1.5;margin:6px 0 4px}
+.profile-farewell{font-size:16px;font-weight:750;line-height:1.45;margin:14px 0 18px}
+.profile-logout{margin-top:9px}
+.profile-logout.confirm{background:#b3261e;color:#fff}
+@media (prefers-reduced-motion:reduce){.profile-avatar-big{animation:none}}

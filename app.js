@@ -220,6 +220,79 @@ function showBadgePopup(id){
   pop.querySelector('#badge-popup-close').focus();
 }
 
+/* ---------- Pop-up de perfil (botão com a inicial no topo) ---------- */
+function showProfilePopup(){
+  if (!S.user) return;
+  const first = S.user.name.split(' ')[0];
+  const profileLabel = { paciente:'Aluno', nutricionista:'Nutricionista', personal:'Personal trainer' }[S.user.profile] || 'Perfil';
+  const isAluno = S.user.profile === 'paciente';
+  const unlocked = BADGES.filter(b => S.badges[b[0]])
+    .sort((a,b) => String(S.badges[b[0]]).localeCompare(String(S.badges[a[0]])));
+  const recent = unlocked.slice(0, 3);
+  const people = S.user.profile === 'nutricionista' ? DEMO_PATIENTS : DEMO_STUDENTS;
+  const proSummary = S.user.profile === 'nutricionista'
+    ? `<div class="profile-stats">
+         <div><strong>${people.length}</strong><span>pacientes demo</span></div>
+         <div><strong>${Math.round(people.reduce((a,p)=>a+p.adherence,0)/people.length)}%</strong><span>adesão média demo</span></div>
+         <div><strong>150</strong><span>vagas da 1ª leva</span></div>
+       </div>
+       <p class="profile-note">Resumo de demonstração do painel. Com o banco de dados, aqui entram seus pacientes reais.</p>`
+    : `<div class="profile-stats">
+         <div><strong>${people.length}</strong><span>alunos demo</span></div>
+         <div><strong>${Math.max(...people.map(p=>p.streak))}</strong><span>maior ofensiva demo</span></div>
+         <div><strong>150</strong><span>vagas da 1ª leva</span></div>
+       </div>
+       <p class="profile-note">Resumo de demonstração do painel. Com o banco de dados, aqui entram seus alunos reais.</p>`;
+  const alunoSummary = `
+    <div class="profile-stats">
+      <div><strong>${S.workoutsTotal}</strong><span>${S.workoutsTotal === 1 ? 'treino finalizado' : 'treinos finalizados'}</span></div>
+      <div><strong>${S.streaks.gym}</strong><span>ofensiva de academia</span></div>
+      <div><strong>${unlocked.length}</strong><span>${unlocked.length === 1 ? 'insígnia' : 'insígnias'}</span></div>
+    </div>
+    ${recent.length
+      ? `<div class="profile-badges">${recent.map(([id,name,,ic]) =>
+          `<button type="button" class="profile-badge" data-profile-badge="${id}" aria-label="Ver insígnia ${esc(name)}">
+             <span class="profile-badge-medal">${icon(ic)}</span><span>${esc(name)}</span>
+           </button>`).join('')}</div>`
+      : '<p class="profile-note">Sua primeira insígnia está a um treino de distância.</p>'}`;
+  document.getElementById('profile-popup')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'badge-popup profile-popup';
+  pop.id = 'profile-popup';
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-label', 'Perfil de ' + S.user.name);
+  pop.innerHTML = `<div class="badge-popup-card profile-card-pop">
+    <button class="badge-popup-x" id="profile-popup-x" aria-label="Fechar">×</button>
+    <div class="profile-avatar-big">${esc((first[0] || 'F').toUpperCase())}</div>
+    <div class="badge-popup-tag">${esc(profileLabel).toUpperCase()}</div>
+    <h2 class="badge-popup-name">${esc(S.user.name)}</h2>
+    ${isAluno ? alunoSummary : proSummary}
+    <p class="profile-farewell">Até logo, ${esc(first)}. ${isAluno ? 'A gente se vê no próximo treino.' : S.user.profile === 'nutricionista' ? 'Obrigado por cuidar de quem confia em você.' : 'A gente se vê na próxima sessão.'}</p>
+    <button class="btn" id="profile-popup-close">Continuar no FitClub</button>
+    <button class="btn secondary profile-logout" id="profile-logout">Sair</button>
+  </div>`;
+  document.body.appendChild(pop);
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  pop.addEventListener('click', e => { if (e.target === pop) close(); });
+  pop.querySelector('#profile-popup-x').onclick = close;
+  pop.querySelector('#profile-popup-close').onclick = close;
+  pop.querySelectorAll('[data-profile-badge]').forEach(b => b.onclick = () => { close(); showBadgePopup(b.dataset.profileBadge); });
+  const out = pop.querySelector('#profile-logout');
+  out.onclick = () => {
+    if (!out.dataset.confirm) {
+      out.dataset.confirm = '1';
+      out.textContent = 'Confirmar saída';
+      out.classList.add('confirm');
+      return;
+    }
+    close();
+    S.user = null; save(); render();
+  };
+  pop.querySelector('#profile-popup-close').focus();
+}
+
 /* ---------- Acesso por código (ID de 12 caracteres) ----------
    Demonstração: códigos e cadastros ficam no localStorage deste aparelho.
    Produção (Supabase): o código vira convite/ID público e a autenticação
@@ -395,7 +468,7 @@ function render(){
       <button data-theme-set="nutri" class="${S.theme==='nutri'?'on':''}">Nutri</button>
       <button data-theme-set="personal" class="${S.theme==='personal'?'on':''}">Personal</button>
     </div>
-    <button class="avatar" id="logout" title="Sair / trocar perfil">${esc(first[0] || 'D')}</button>
+    <button class="avatar" id="profile-btn" title="Abrir perfil" aria-label="Abrir perfil">${esc(first[0] || 'D')}</button>
   </header>
   <main id="view"></main>
   <nav class="bottom-nav">
@@ -403,7 +476,7 @@ function render(){
   </nav>`;
   $$('[data-theme-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; save(); render(); });
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); window.scrollTo(0,0); });
-  $('#logout').onclick = () => { if (confirm('Sair? Para voltar, entre com seu código de acesso.')) { S.user = null; save(); render(); } };
+  $('#profile-btn').onclick = showProfilePopup;
   (views[S.tab] || viewHoje)($('#view'));
 }
 
