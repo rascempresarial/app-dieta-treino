@@ -473,3 +473,10 @@ body[data-theme="nutri"] .bottom-nav button.nav-center:not(.on) svg{background:r
 body[data-theme="nutri"] .emotion.on .emotion-face svg path{stroke:#fff}
 body[data-theme="nutri"] .emotion.on .emotion-face svg circle:not(:first-child){fill:#fff}
 @media (prefers-reduced-motion:reduce){.bottom-nav button svg{transition:none}}
+.demo-access{margin:18px auto 0;max-width:340px;color:rgba(255,255,255,.75);font-size:14px}
+.demo-access summary{cursor:pointer;text-align:center;font-weight:700;padding:6px;list-style:none}
+.demo-access summary::-webkit-details-marker{display:none}
+.demo-access-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
+  margin-top:8px;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.08);color:#fff;font-size:14px;backdrop-filter:blur(8px)}
+.demo-access-item strong{letter-spacing:.04em;color:#d9f24f}

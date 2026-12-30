@@ -266,6 +266,7 @@ function showProfilePopup(){
     <div class="profile-avatar-big">${esc((first[0] || 'F').toUpperCase())}</div>
     <div class="badge-popup-tag">${esc(profileLabel).toUpperCase()}</div>
     <h2 class="badge-popup-name">${esc(S.user.name)}</h2>
+    ${S.user.cpf ? `<p class="profile-note">Acesso pelo CPF ${maskCpf(S.user.cpf)}</p>` : ''}
     ${isAluno ? alunoSummary : proSummary}
     <p class="profile-farewell">Até logo, ${esc(first)}. ${isAluno ? 'A gente se vê no próximo treino.' : S.user.profile === 'nutricionista' ? 'Obrigado por cuidar de quem confia em você.' : 'A gente se vê na próxima sessão.'}</p>
     <button class="btn" id="profile-popup-close">Continuar no FitClub</button>
@@ -293,43 +294,52 @@ function showProfilePopup(){
   pop.querySelector('#profile-popup-close').focus();
 }
 
-/* ---------- Acesso por código (ID de 12 caracteres) ----------
-   Demonstração: códigos e cadastros ficam no localStorage deste aparelho.
-   Produção (Supabase): o código vira convite/ID público e a autenticação
-   real fica no Auth + RLS — código sozinho NÃO é autenticação segura
-   para dados de saúde. */
-const DEMO_CODES = {
-  'NUTR-DEM0-2026': { name:'Nutricionista Demo', email:'nutri@demo.fitclub', profile:'nutricionista' },
-  'PERS-DEM0-2026': { name:'Personal Demo', email:'personal@demo.fitclub', profile:'personal' },
-  'ALUN-DEM0-2026': { name:'Aluno Demo', email:'aluno@demo.fitclub', profile:'paciente' }
+/* ---------- Acesso por CPF ----------
+   O CPF é o ID de acesso de aluno, nutricionista e personal.
+   Demonstração (sem banco): cadastros ficam no localStorage deste aparelho
+   e qualquer CPF válido pode se cadastrar no primeiro acesso.
+   Produção (Supabase): o CPF precisa estar previamente cadastrado/autorizado
+   na tabela de autorizados para o acesso ser liberado; CPF não cadastrado
+   não entra. O CPF identifica a pessoa, mas sozinho NÃO é autenticação
+   segura para dados de saúde — a liberação exige cadastro prévio + Supabase
+   Auth + RLS (ver README). CPF é dado pessoal: nunca exibir completo na tela. */
+const DEMO_ACCOUNTS = {
+  '12345678909': { name:'Aluno Demo', email:'aluno@demo.fitclub', profile:'paciente' },
+  '98765432100': { name:'Nutricionista Demo', email:'nutri@demo.fitclub', profile:'nutricionista' },
+  '11122233396': { name:'Personal Demo', email:'personal@demo.fitclub', profile:'personal' }
 };
-const normalizeCode = v => {
-  const raw = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return raw.length === 12 ? raw.slice(0,4) + '-' + raw.slice(4,8) + '-' + raw.slice(8) : raw;
+const cpfDigits = v => String(v || '').replace(/\D/g, '').slice(0, 11);
+const formatCpf = v => {
+  const d = cpfDigits(v);
+  return [d.slice(0,3), d.slice(3,6), d.slice(6,9)].filter(Boolean).join('.')
+    + (d.length > 9 ? '-' + d.slice(9) : '');
 };
-function generateCode(){
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O e 1/I, para não confundir
-  let code;
-  do {
-    const buf = new Uint32Array(12);
-    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(buf)
-      : buf.forEach((_,i) => buf[i] = Math.floor(Math.random() * 4294967296));
-    code = normalizeCode([...buf].map(n => chars[n % chars.length]).join(''));
-  } while (DEMO_CODES[code] || (S.accounts && S.accounts[code]));
-  return code;
+const maskCpf = v => {
+  const d = cpfDigits(v);
+  return d.length === 11 ? '***.***.' + d.slice(6,9) + '-' + d.slice(9) : '***.***.***-**';
+};
+function isValidCpf(v){
+  const d = cpfDigits(v);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  for (const t of [9, 10]) {
+    let sum = 0;
+    for (let i = 0; i < t; i++) sum += +d[i] * (t + 1 - i);
+    const check = (sum * 10) % 11;
+    if ((check === 10 ? 0 : check) !== +d[t]) return false;
+  }
+  return true;
 }
-function enterWithCode(code){
-  const acc = DEMO_CODES[code] || (S.accounts || {})[code];
+function enterWithCpf(digits){
+  const acc = DEMO_ACCOUNTS[digits] || (S.accounts || {})[digits];
   if (!acc) return false;
-  S.user = { name: acc.name, email: acc.email, profile: acc.profile, code };
+  S.user = { name: acc.name, email: acc.email, profile: acc.profile, cpf: digits };
   S.theme = acc.profile === 'nutricionista' ? 'nutri' : 'personal';
   S.tab = acc.profile === 'paciente' ? 'hoje' : 'painel';
   save(); render();
   toast('Bem-vindo ao FitClub, ' + acc.name.split(' ')[0] + '!');
   return true;
 }
-let loginMode = 'code'; // 'code' | 'signup' | 'created'
-let createdCode = '';
+let loginMode = 'login'; // 'login' | 'signup'
 let signupProfile = 'paciente';
 function loginBg(){
   return `<div class="login-bg" aria-hidden="true">
@@ -375,19 +385,6 @@ function renderLanding(){
       </div>
     </section>`;
   };
-  if (loginMode === 'created') {
-    shell(`
-      <p class="login-hint">Seu código de acesso. Guarde bem, é com ele que você entra.</p>
-      <div class="access-code" id="created-code">${createdCode}</div>
-      <button class="btn secondary" id="copy-code" type="button">Copiar código</button>
-      <button class="btn" id="enter-created" type="button">Entrar agora</button>`);
-    $('#copy-code').onclick = async () => {
-      try { await navigator.clipboard.writeText(createdCode); toast('Código copiado.'); }
-      catch { toast('Anote o código: ' + createdCode); }
-    };
-    $('#enter-created').onclick = () => { loginMode = 'code'; enterWithCode(createdCode); };
-    return;
-  }
   if (loginMode === 'signup') {
     shell(`
       <form id="signup">
@@ -395,54 +392,79 @@ function renderLanding(){
           <input id="f-name" required autocomplete="name" placeholder="Seu nome"></div>
         <div class="field"><label for="f-email">E-mail</label>
           <input id="f-email" type="email" required autocomplete="email" placeholder="voce@email.com"></div>
+        <div class="field"><label for="f-cpf">CPF</label>
+          <input id="f-cpf" class="code-input" required inputmode="numeric" autocomplete="off"
+            spellcheck="false" placeholder="000.000.000-00" maxlength="14"></div>
         <div class="field"><label>Você é</label>
           <div class="chips" id="signup-profiles">
             ${[['paciente','Aluno / paciente'],['nutricionista','Nutricionista'],['personal','Personal']]
               .map(([id,t]) => `<button type="button" class="chip ${signupProfile===id?'chip-on':''}" data-signup-profile="${id}" aria-pressed="${signupProfile===id}">${t}</button>`).join('')}
           </div></div>
-        <button class="btn" type="submit">Criar meu código</button>
+        <p class="login-error" id="signup-error" role="alert"></p>
+        <button class="btn" type="submit">Cadastrar e entrar</button>
       </form>
-      <button class="login-link" id="back-login" type="button">Já tenho código</button>`);
-    $$('[data-signup-profile]').forEach(b => b.onclick = () => { signupProfile = b.dataset.signupProfile; renderLanding(); });
-    $('#back-login').onclick = () => { loginMode = 'code'; renderLanding(); };
+      <button class="login-link" id="back-login" type="button">Já tenho cadastro</button>`);
+    const cpfInput = $('#f-cpf');
+    cpfInput.oninput = () => { cpfInput.value = formatCpf(cpfInput.value); $('#signup-error').textContent = ''; };
+    $$('[data-signup-profile]').forEach(b => b.onclick = () => {
+      signupProfile = b.dataset.signupProfile;
+      $$('[data-signup-profile]').forEach(x => {
+        const on = x.dataset.signupProfile === signupProfile;
+        x.classList.toggle('chip-on', on); x.setAttribute('aria-pressed', on);
+      });
+    });
+    $('#back-login').onclick = () => { loginMode = 'login'; renderLanding(); };
     $('#signup').onsubmit = e => {
       e.preventDefault();
-      createdCode = generateCode();
+      const digits = cpfDigits(cpfInput.value);
+      const err = $('#signup-error');
+      if (digits.length !== 11) { err.textContent = 'Digite os 11 números do CPF.'; return; }
+      if (!isValidCpf(digits)) { err.textContent = 'CPF inválido. Confira os números.'; return; }
       S.accounts = S.accounts || {};
-      S.accounts[createdCode] = {
+      if (DEMO_ACCOUNTS[digits] || S.accounts[digits]) {
+        err.textContent = 'CPF já cadastrado. Entre só com ele.';
+        return;
+      }
+      S.accounts[digits] = {
         name: $('#f-name').value.trim(), email: $('#f-email').value.trim(),
-        profile: signupProfile, createdAt: todayKey()
+        profile: signupProfile, cpf: digits, createdAt: todayKey()
       };
       save();
-      loginMode = 'created';
-      renderLanding();
+      loginMode = 'login';
+      enterWithCpf(digits);
+      toast('Cadastro pronto. Nas próximas vezes, entre só com seu CPF.');
     };
     return;
   }
   shell(`
-    <form id="code-login">
-      <div class="field"><label for="f-code">Seu ID de acesso</label>
-        <input id="f-code" class="code-input" required autocomplete="off" autocapitalize="characters"
-          spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14"></div>
+    <form id="cpf-login">
+      <div class="field"><label for="f-cpf">Seu CPF</label>
+        <input id="f-cpf" class="code-input" required inputmode="numeric" autocomplete="off"
+          spellcheck="false" placeholder="000.000.000-00" maxlength="14"></div>
       <p class="login-error" id="login-error" role="alert"></p>
       <button class="btn" type="submit">Entrar</button>
     </form>
-    <button class="login-link" id="first-access" type="button">Primeiro acesso</button>`);
-  const input = $('#f-code');
+    <button class="login-link" id="first-access" type="button">Primeiro acesso</button>
+    <details class="demo-access">
+      <summary>Testar a demonstração</summary>
+      ${[['12345678909','Aluno'],['98765432100','Nutricionista'],['11122233396','Personal']]
+        .map(([cpf,label]) => `<button type="button" class="demo-access-item" data-demo-cpf="${cpf}">
+          <span>${label}</span><strong>${formatCpf(cpf)}</strong></button>`).join('')}
+    </details>`);
+  const input = $('#f-cpf');
   input.oninput = () => {
-    const raw = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-    input.value = [raw.slice(0,4), raw.slice(4,8), raw.slice(8,12)].filter(Boolean).join('-');
+    input.value = formatCpf(input.value);
     $('#login-error').textContent = '';
   };
+  $$('[data-demo-cpf]').forEach(b => b.onclick = () => enterWithCpf(b.dataset.demoCpf));
   $('#first-access').onclick = () => { loginMode = 'signup'; renderLanding(); };
-  $('#code-login').onsubmit = e => {
+  $('#cpf-login').onsubmit = e => {
     e.preventDefault();
-    const code = normalizeCode(input.value);
-    if (code.replace(/-/g,'').length !== 12) {
-      $('#login-error').textContent = 'O ID tem 12 caracteres.';
-      return;
-    }
-    if (!enterWithCode(code)) $('#login-error').textContent = 'Código não encontrado neste aparelho.';
+    const digits = cpfDigits(input.value);
+    const err = $('#login-error');
+    if (digits.length !== 11) { err.textContent = 'Digite os 11 números do CPF.'; return; }
+    if (!isValidCpf(digits)) { err.textContent = 'CPF inválido. Confira os números.'; return; }
+    if (!enterWithCpf(digits)) err.textContent = 'CPF não cadastrado neste aparelho. Faça o primeiro acesso.';
   };
   setTimeout(() => input.focus(), 60);
 }
@@ -547,7 +569,7 @@ function viewHoje(el){
   <details class="card routine-details">
     <summary>Rotina e lembretes</summary>
     ${REMINDERS.map(r => `<div class="reminder"><span class="time">${r[0]}</span><span>${r[1]}</span></div>`).join('')}
-    ${S.user.code ? `<div class="reminder"><span class="time">ID</span><span>Seu código de acesso: <strong>${esc(S.user.code)}</strong></span></div>` : ''}
+    ${S.user.cpf ? `<div class="reminder"><span class="time">CPF</span><span>Seu acesso: <strong>${maskCpf(S.user.cpf)}</strong></span></div>` : ''}
   </details>`;
   const seal = $('#badge-seal'); if (seal) seal.onclick = () => showBadgePopup(seal.dataset.badgeId);
   const go = $('#go-treino'); if (go) go.onclick = () => { S.tab = 'treino'; save(); render(); };
@@ -1269,7 +1291,7 @@ function viewPainel(el){
     <button class="btn" id="plan-save">Salvar anotações</button>
   </div>
   <div class="card"><h3>Próxima etapa: banco de dados</h3>
-    <p class="muted">Hoje o sistema roda com dados locais de demonstração. Com o Supabase, cada ${nutri ? 'paciente' : 'aluno'} real entra com o código dele, você acompanha os registros em tempo real e ele vê só o próprio portal.</p></div>`;
+    <p class="muted">Hoje o sistema roda com dados locais de demonstração. Com o Supabase, cada ${nutri ? 'paciente' : 'aluno'} real entra com o CPF cadastrado dele, você acompanha os registros em tempo real e ele vê só o próprio portal.</p></div>`;
   if (nutri) bindNutriFoodBank();
   $('#plan-save').onclick = () => {
     if (nutri) S.planNutri = $('#plan-note').value; else S.planPersonal = $('#plan-note').value;
@@ -1283,7 +1305,7 @@ function viewPainel(el){
   const demo = q.get('demo');
   if (demo && ['paciente','nutricionista','personal'].includes(demo)) {
     S.user = { name:'Alexsander Demo', email:'demo@fitclub.local', profile:demo,
-      code: demo === 'nutricionista' ? 'NUTR-DEM0-2026' : demo === 'personal' ? 'PERS-DEM0-2026' : 'ALUN-DEM0-2026' };
+      cpf: demo === 'nutricionista' ? '98765432100' : demo === 'personal' ? '11122233396' : '12345678909' };
     S.theme = q.get('theme') || (demo === 'nutricionista' ? 'nutri' : 'personal');
     S.tab = q.get('tab') || (demo === 'paciente' ? 'hoje' : 'painel');
     save();
