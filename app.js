@@ -862,14 +862,91 @@ function viewProgresso(el){
 }
 
 /* ---------- Mente ---------- */
+const EMOTIONS = [
+  {id:'feliz',  label:'Feliz',  value:4},
+  {id:'triste', label:'Triste', value:2},
+  {id:'alegre', label:'Alegre', value:5},
+  {id:'normal', label:'Normal', value:3}
+];
+function faceIcon(id){
+  const mouth = {
+    feliz:'<path d="M8.5 14.5c1 1.6 2.2 2.4 3.5 2.4s2.5-.8 3.5-2.4"/>',
+    alegre:'<path d="M8 14c.8 2.4 2.2 3.6 4 3.6s3.2-1.2 4-3.6z" fill="currentColor" stroke="none"/>',
+    triste:'<path d="M8.5 17c1-1.6 2.2-2.4 3.5-2.4s2.5.8 3.5 2.4"/>',
+    normal:'<path d="M9 15.5h6"/>'
+  }[id];
+  const brows = id === 'triste'
+    ? '<path d="M7 7.8 10 6.8M17 7.8 14 6.8"/>' : '';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.2"/>${brows}
+    <circle cx="8.6" cy="10.2" r=".4" fill="currentColor"/><circle cx="15.4" cy="10.2" r=".4" fill="currentColor"/>
+    ${mouth}</svg>`;
+}
+const EMOTION_FX = {
+  triste:{tag:'ESTAMOS COM VOCÊ', phrases:[
+    'Dia pesado também faz parte do caminho. Você não precisa carregar tudo sozinho agora.',
+    'Respira. Um passo pequeno já é movimento, mesmo nos dias difíceis.',
+    'Seu valor não depende do dia de hoje. Cuida de você com a mesma paciência que teria com um amigo.']},
+  feliz:{tag:'QUE BOM TE VER ASSIM', phrases:[
+    'Esse ânimo é combustível. Guarda essa sensação para os dias em que ela faltar.',
+    'Você está colhendo o que plantou. Segue nesse ritmo, um dia de cada vez.']},
+  alegre:{tag:'ENERGIA LÁ EM CIMA', phrases:[
+    'Aproveita essa energia e canaliza para o treino de hoje. Vai ser grande.',
+    'Alegria também é progresso. Celebra e segue construindo.']},
+  normal:{tag:'EQUILÍBRIO TAMBÉM CONTA', phrases:[
+    'Dia normal, cabeça no lugar. Constância é feita de dias assim.',
+    'Nem todo dia precisa ser intenso. Estar presente já mantém a jornada viva.']}
+};
+function showEmotionFx(id){
+  const fx = EMOTION_FX[id]; if (!fx) return;
+  document.getElementById('emotion-fx')?.remove();
+  const phrase = fx.phrases[S.mindCheckins % fx.phrases.length];
+  let deco = '';
+  if (id === 'feliz' || id === 'alegre') {
+    deco = Array.from({length:26}, (_,i) =>
+      `<span class="emotion-confetti" style="left:${(i*37)%100}%;background:${['var(--accent)','#f6c453','#f3b7c6','#ffffff'][i%4]};animation-delay:${(i%9)*.12}s;animation-duration:${2.2+(i%5)*.35}s"></span>`).join('');
+  } else if (id === 'triste') {
+    deco = '<span class="emotion-hug"></span><span class="emotion-hug delay"></span>';
+  } else {
+    deco = '<span class="emotion-ring"></span><span class="emotion-ring delay"></span><span class="emotion-ring delay2"></span>';
+  }
+  const pop = document.createElement('div');
+  pop.className = 'emotion-fx ' + id; pop.id = 'emotion-fx';
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-label', 'Check-in emocional registrado');
+  pop.innerHTML = `${deco}<div class="emotion-fx-card">
+    <div class="emotion-fx-face">${faceIcon(id)}</div>
+    <div class="badge-popup-tag">${fx.tag}</div>
+    <p class="emotion-fx-phrase">${phrase}</p>
+    ${id === 'triste' ? '<button class="btn" id="emotion-breathe">Respirar 1 minuto</button>' : ''}
+    <button class="btn ${id === 'triste' ? 'ghost' : ''}" id="emotion-close">${id === 'triste' ? 'Agora não' : 'Boa, seguir'}</button>
+  </div>`;
+  document.body.appendChild(pop);
+  if (navigator.vibrate) navigator.vibrate(id === 'triste' ? [50] : [40,30,40]);
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  pop.addEventListener('click', e => { if (e.target === pop) close(); });
+  pop.querySelector('#emotion-close').onclick = close;
+  const breathe = pop.querySelector('#emotion-breathe');
+  if (breathe) breathe.onclick = () => {
+    close();
+    const btn = $('#breath-btn');
+    if (btn) { btn.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => btn.click(), 450); }
+  };
+  pop.querySelector('#emotion-close').focus();
+}
 function viewMente(el){
   const d = day();
   el.innerHTML = `<h1>Mente</h1>
   <p class="muted">Apoio emocional da jornada: motivação, ansiedade, autoestima e disciplina sem culpa. Não substitui acompanhamento profissional.</p>
   <div class="card"><h3>Como você está hoje?</h3>
-    <div class="chips">${['Muito mal','Mal','Neutro','Bem','Ótimo'].map((m,i) =>
-      `<button class="chip" data-mood="${i+1}" style="${d.mood===i+1?'outline:2px solid var(--accent)':''}">${m}</button>`).join('')}</div>
-    <p class="muted small">Check-ins registrados: ${S.mindCheckins}</p></div>
+    <div class="emotion-row">${EMOTIONS.map(e => `
+      <button type="button" class="emotion ${d.mood===e.value?'on':''}" data-mood="${e.value}" data-emotion="${e.id}"
+        aria-label="Estou ${e.label.toLowerCase()}" aria-pressed="${d.mood===e.value}">
+        <span class="emotion-face">${faceIcon(e.id)}</span><span class="emotion-name">${e.label}</span>
+      </button>`).join('')}</div>
+    <p class="muted small" id="mind-checkins">Check-ins registrados: ${S.mindCheckins}</p></div>
   <div class="card" style="text-align:center"><h3>Respiração guiada · 1 minuto</h3>
     <p class="muted small">Inspire 4s, segure 4s, solte 6s. Um minuto só seu.</p>
     <div class="breath" id="breath">Respire</div>
@@ -881,8 +958,10 @@ function viewMente(el){
     <p class="muted">CVV 188 (24h, gratuito) · SAMU 192 · Emergência 190.</p></div>`;
   $$('[data-mood]').forEach(b => b.onclick = () => {
     if (!d.mood) { S.mindCheckins++; if (S.mindCheckins >= 7) unlock('mind-7'); }
-    d.mood = +b.dataset.mood; save(); render();
-    toast('Check-in registrado. Um dia de cada vez.');
+    d.mood = +b.dataset.mood; save();
+    $$('[data-mood]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    const cc = $('#mind-checkins'); if (cc) cc.textContent = 'Check-ins registrados: ' + S.mindCheckins;
+    showEmotionFx(b.dataset.emotion);
   });
   const BREATH_PHRASES = [
     'Seu corpo ouviu. Agora vai com calma: um passo de cada vez já muda o dia.',
