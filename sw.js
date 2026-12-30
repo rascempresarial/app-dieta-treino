@@ -1,7 +1,7 @@
 // FitClub service worker — network-first: atualizações aparecem na hora,
 // cache serve só como fallback offline.
-const CACHE = 'fitclub-v15';
-const ASSETS = ['./', 'index.html', 'styles.css?v=15', 'app.js?v=15', 'assets/gifs.js?v=15', 'assets/foods.js?v=15', 'manifest.webmanifest'];
+const CACHE = 'fitclub-v16';
+const ASSETS = ['./', 'index.html', 'styles.css?v=16', 'app.js?v=16', 'assets/gifs.js?v=16', 'assets/foods.js?v=16', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

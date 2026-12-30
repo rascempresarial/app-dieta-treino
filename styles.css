@@ -434,38 +434,42 @@ body[data-theme="nutri"] .profile-avatar-big{background:#f3b7c6;color:#2b1c21;
 .profile-logout.confirm{background:#b3261e;color:#fff}
 @media (prefers-reduced-motion:reduce){.profile-avatar-big{animation:none}}
 
-/* ===== Estado selecionado claro e consistente (UX) =====
-   Menu inferior: aba ativa com ícone preenchido na cor de destaque do tema
-   (personal: verde-limão; nutricionista: rosa) + rótulo na mesma cor.
-   A bolinha central (Hoje/Painel) só ganha a cor cheia quando está ativa. */
-.bottom-nav button{transition:color .18s,background .18s}
+/* ===== Estado selecionado: só o interior do ícone preenchido =====
+   Sem fundo, pílula, caixa ou anel por fora do ícone ativo.
+   Personal: verde-limão. Nutricionista: rosa claro. */
+.bottom-nav button{transition:color .18s}
 .bottom-nav button svg{transition:transform .2s,fill .18s,stroke .18s}
-.bottom-nav button.on{color:var(--accent);background:var(--accent-soft);font-weight:800}
+.bottom-nav button.on{color:var(--accent);background:transparent;box-shadow:none;font-weight:800}
 .bottom-nav button.on svg{fill:currentColor;stroke:currentColor;transform:translateY(-2px) scale(1.1)}
-.bottom-nav button.on svg path,.bottom-nav button.on svg circle{stroke-width:2.4}
-.bottom-nav button:not(.nav-center).on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.bottom-nav button.on svg path,.bottom-nav button.on svg circle{fill:currentColor;stroke:currentColor;stroke-width:2.2}
+.bottom-nav button:not(.on) svg{fill:none}
+.bottom-nav button:not(.on) svg path,.bottom-nav button:not(.on) svg circle{fill:none}
 .bottom-nav button.nav-center.on{background:transparent;box-shadow:none;color:var(--accent)}
 .bottom-nav button.nav-center.on svg{background:var(--accent);color:var(--accent-ink);fill:currentColor;
-  box-shadow:0 10px 24px rgba(0,0,0,.4),0 0 0 5px var(--accent-soft)}
+  box-shadow:0 10px 24px rgba(0,0,0,.4)}
 .bottom-nav button.nav-center:not(.on){color:#9aa0a3}
 .bottom-nav button.nav-center:not(.on) svg{background:#2e3233;color:#9aa0a3;fill:none;box-shadow:0 8px 18px rgba(0,0,0,.35)}
-body[data-theme="nutri"] .bottom-nav button.on{color:#f3b7c6}
-body[data-theme="nutri"] .bottom-nav button:not(.nav-center).on{background:rgba(243,183,198,.16);
-  box-shadow:inset 0 0 0 1px rgba(243,183,198,.5)}
+body[data-theme="nutri"] .bottom-nav button.on{color:#f3b7c6;background:transparent;box-shadow:none}
 body[data-theme="nutri"] .bottom-nav button.nav-center.on{color:#f3b7c6}
 body[data-theme="nutri"] .bottom-nav button.nav-center.on svg{background:#f3b7c6;color:#2b1c21;
-  box-shadow:0 10px 24px rgba(0,0,0,.4),0 0 0 5px rgba(243,183,198,.22)}
+  box-shadow:0 10px 24px rgba(0,0,0,.4)}
 body[data-theme="nutri"] .bottom-nav button.nav-center:not(.on){color:#b9a3ab}
 body[data-theme="nutri"] .bottom-nav button.nav-center:not(.on) svg{background:rgba(255,255,255,.12);color:#b9a3ab}
 .bottom-nav button:focus-visible,.theme-toggle button:focus-visible,.preset:focus-visible,
 .chip:focus-visible,.emotion:focus-visible,.check-btn:focus-visible{
   outline:2px solid var(--accent);outline-offset:2px}
-/* Mesmo padrão nos demais controles selecionáveis */
+/* Mesmo padrão nos demais controles: destaque no próprio elemento,
+   sem sombra/anel/fundo extra por fora. */
 .theme-toggle button{transition:background .18s,color .18s}
 .preset{transition:background .18s,color .18s,transform .15s}
-.preset.on{box-shadow:0 6px 16px var(--accent-soft)}
-.food-result{transition:border-color .18s,background .18s}
-.food-result.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.preset.on{box-shadow:none}
+.food-result{transition:border-color .18s}
+.food-result.on{background:var(--surface-2);border-color:var(--accent);box-shadow:none}
 .chip{transition:background .18s,color .18s,border-color .18s}
-.emotion.on{box-shadow:inset 0 0 0 1px var(--accent)}
+.emotion.on{background:var(--surface-2);border-color:transparent;box-shadow:none}
+.emotion.on .emotion-face svg>circle:first-child{fill:currentColor}
+.emotion.on .emotion-face svg path{stroke:var(--accent-ink)}
+.emotion.on .emotion-face svg circle:not(:first-child){fill:var(--accent-ink);stroke:none}
+body[data-theme="nutri"] .emotion.on .emotion-face svg path{stroke:#fff}
+body[data-theme="nutri"] .emotion.on .emotion-face svg circle:not(:first-child){fill:#fff}
 @media (prefers-reduced-motion:reduce){.bottom-nav button svg{transition:none}}
