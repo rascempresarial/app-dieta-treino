@@ -29,16 +29,6 @@ const ICONS = {
 };
 const icon = n => ICONS[n] || '';
 
-const PHRASES = [
-  'Constância vence intensidade. Hoje é mais um tijolo.',
-  'Você não precisa estar motivado. Precisa aparecer.',
-  'O shape é construído nos dias comuns.',
-  'Um treino de cada vez. Uma refeição de cada vez.',
-  'Disciplina é escolher o que você quer mais, não o que quer agora.',
-  'Daqui a 3 meses você vai agradecer por ter começado hoje.',
-  'Sem atalho: comer, treinar, dormir, repetir.',
-  'A ofensiva não se mantém sozinha. Acende a chama de hoje.'
-];
 
 const EX = {
   'supino-reto':['Supino reto com barra','Peito','4 × 6–10',150,'Desce controlado até o peito, sobe empurrando o chão com os pés.'],
@@ -455,8 +445,6 @@ function viewHoje(el){
   const exDone = w ? WORKOUTS[w].ex.filter(id => d.exDone[id]).length : 0;
   el.innerHTML = `
   <div class="hoje-head"><h1>Olá, ${esc(first)}.</h1>${recentBadgeSeal()}</div>
-  <div class="card"><div class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</div>
-    <button class="btn secondary small-btn" id="phrase" style="margin-top:12px">Outra frase</button></div>
   <div class="streak-row">
     ${streakCard('gym','Academia')}${streakCard('creatine','Creatina')}${streakCard('water','Água 3 L+')}
   </div>
@@ -488,7 +476,6 @@ function viewHoje(el){
     ${REMINDERS.map(r => `<div class="reminder"><span class="time">${r[0]}</span><span>${r[1]}</span></div>`).join('')}
     ${S.user.code ? `<div class="reminder"><span class="time">ID</span><span>Seu código de acesso: <strong>${esc(S.user.code)}</strong></span></div>` : ''}
   </details>`;
-  $('#phrase').onclick = () => { S.phraseIdx++; save(); render(); };
   const seal = $('#badge-seal'); if (seal) seal.onclick = () => showBadgePopup(seal.dataset.badgeId);
   const go = $('#go-treino'); if (go) go.onclick = () => { S.tab = 'treino'; save(); render(); };
   $$('[data-meal]').forEach(b => b.onclick = () => {
@@ -953,7 +940,6 @@ function viewMente(el){
     <div class="breath-count" id="breath-count" aria-live="polite">1:00</div>
     <div class="breath-progress" aria-hidden="true"><i id="breath-bar"></i></div>
     <button class="btn secondary" id="breath-btn">Começar</button></div>
-  <div class="card"><h3>Frase para hoje</h3><p class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</p></div>
   <div class="card"><h3>Se precisar de ajuda agora</h3>
     <p class="muted">CVV 188 (24h, gratuito) · SAMU 192 · Emergência 190.</p></div>`;
   $$('[data-mood]').forEach(b => b.onclick = () => {
