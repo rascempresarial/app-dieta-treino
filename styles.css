@@ -165,6 +165,33 @@ p{line-height:1.5}
 .breath{width:150px;height:150px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;
   margin:18px auto;font-weight:800;color:var(--accent);transition:transform 4s ease-in-out}
 .breath.in{transform:scale(1.28)}
+.breath-count{font-size:34px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:2px 0 8px}
+.breath-progress{height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden;max-width:280px;margin:0 auto 16px}
+.breath-progress>i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .12s linear}
+.breath-popup{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px;overflow:hidden;
+  background:radial-gradient(circle at 50% 38%,var(--accent-soft) 0%,transparent 58%),rgba(8,10,10,.72);
+  backdrop-filter:blur(10px);animation:breathFade .45s ease both}
+body[data-theme="nutri"] .breath-popup{background:radial-gradient(circle at 50% 38%,rgba(243,183,198,.55) 0%,transparent 58%),rgba(43,33,37,.66)}
+@keyframes breathFade{from{opacity:0}to{opacity:1}}
+.breath-popup-card{position:relative;z-index:2;width:min(380px,100%);text-align:center;background:var(--surface);
+  color:var(--ink);border:1px solid var(--line);border-radius:30px;padding:30px 24px 24px;
+  box-shadow:0 28px 70px rgba(0,0,0,.35);animation:breathCard .7s cubic-bezier(.2,1.45,.35,1) both}
+@keyframes breathCard{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
+.breath-orb{width:92px;height:92px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 14px var(--accent-soft),0 0 54px var(--accent);
+  animation:breathOrb 2.8s ease-in-out infinite}
+body[data-theme="nutri"] .breath-orb{background:#f3b7c6;color:#2b1c21;box-shadow:0 0 0 14px rgba(243,183,198,.35),0 0 54px rgba(243,183,198,.8)}
+.breath-orb svg{width:40px;height:40px}
+@keyframes breathOrb{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.breath-popup-tag{font-size:11px;font-weight:900;letter-spacing:.16em;color:var(--accent)}
+body[data-theme="nutri"] .breath-popup-tag{color:#b85c78}
+.breath-popup-phrase{font-size:21px;line-height:1.45;font-weight:750;margin:12px 0 22px}
+.breath-popup-card .btn{display:block;width:100%;margin-top:10px}
+.breath-particle{position:absolute;bottom:-16px;border-radius:50%;background:var(--accent);opacity:0;
+  box-shadow:0 0 14px var(--accent);animation:breathFloat linear infinite}
+body[data-theme="nutri"] .breath-particle{background:#f3b7c6;box-shadow:0 0 14px rgba(243,183,198,.9)}
+@keyframes breathFloat{0%{transform:translateY(0) scale(.7);opacity:0}14%{opacity:.85}100%{transform:translateY(-105vh) scale(1.15);opacity:0}}
+@media (prefers-reduced-motion:reduce){.breath-popup,.breath-popup-card,.breath-orb,.breath-particle{animation:none}.breath-particle{display:none}}
 svg.chart{width:100%;height:auto;display:block}
 @media (max-width:380px){.streak .num{font-size:22px}h1{font-size:25px}}
 
@@ -212,10 +239,10 @@ body[data-theme="personal"] .chip{outline:1px solid var(--line)}
 body[data-theme="nutri"] .bottom-nav{background:rgba(43,33,37,.97);border-color:#2b2125}
 .bottom-nav button{color:#9aa0a3}
 .bottom-nav button.on{color:#fff;background:transparent}
-.bottom-nav button:nth-child(3){flex:0 0 58px}
-.bottom-nav button:nth-child(3) svg{width:26px;height:26px;padding:13px;margin:-16px 0 1px;border-radius:50%;
+.bottom-nav button.nav-center{flex:0 0 58px}
+.bottom-nav button.nav-center svg{width:26px;height:26px;padding:13px;margin:-16px 0 1px;border-radius:50%;
   background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 24px rgba(0,0,0,.4)}
-body[data-theme="nutri"] .bottom-nav button:nth-child(3) svg{background:#f3b7c6;color:#2b1c21}
+body[data-theme="nutri"] .bottom-nav button.nav-center svg{background:#f3b7c6;color:#2b1c21}
 .profile-card{border-radius:26px}
 .profile-card.selected{border-color:var(--accent)}
 .day{border-radius:18px}

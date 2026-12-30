@@ -200,9 +200,10 @@ function renderLanding(){
 
 /* ---------- Shell ---------- */
 function navItems(){
+  // Home (Hoje/Painel) no centro, na bolinha em destaque; Dieta à esquerda.
   if (!S.user || S.user.profile === 'paciente')
-    return [['hoje','Hoje','home'],['treino','Treino','dumbbell'],['dieta','Dieta','apple'],['progresso','Insígnias','medal'],['mente','Mente','heart']];
-  return [['painel','Painel','users'],['progresso','Insígnias','medal'],['mente','Mente','heart']];
+    return [['dieta','Dieta','apple'],['treino','Treino','dumbbell'],['hoje','Hoje','home'],['progresso','Insígnias','medal'],['mente','Mente','heart']];
+  return [['progresso','Insígnias','medal'],['painel','Painel','users'],['mente','Mente','heart']];
 }
 function render(){
   if (!S.user) return renderLanding();
@@ -222,7 +223,7 @@ function render(){
   </header>
   <main id="view"></main>
   <nav class="bottom-nav">
-    ${navItems().map(([id,label,ic]) => `<button data-tab="${id}" class="${S.tab===id?'on':''}">${icon(ic)}${label}</button>`).join('')}
+    ${navItems().map(([id,label,ic]) => `<button data-tab="${id}" aria-label="${label}"${S.tab===id?' aria-current="page"':''} class="${S.tab===id?'on':''}${id==='hoje'||id==='painel'?' nav-center':''}">${icon(ic)}${label}</button>`).join('')}
   </nav>`;
   $$('[data-theme-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; save(); render(); });
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); window.scrollTo(0,0); });
@@ -587,8 +588,11 @@ function viewMente(el){
     <div class="chips">${['Muito mal','Mal','Neutro','Bem','Ótimo'].map((m,i) =>
       `<button class="chip" data-mood="${i+1}" style="${d.mood===i+1?'outline:2px solid var(--accent)':''}">${m}</button>`).join('')}</div>
     <p class="muted small">Check-ins registrados: ${S.mindCheckins}</p></div>
-  <div class="card" style="text-align:center"><h3>Respiração guiada 4 · 4 · 6</h3>
+  <div class="card" style="text-align:center"><h3>Respiração guiada · 1 minuto</h3>
+    <p class="muted small">Inspire 4s, segure 4s, solte 6s. Um minuto só seu.</p>
     <div class="breath" id="breath">Respire</div>
+    <div class="breath-count" id="breath-count" aria-live="polite">1:00</div>
+    <div class="breath-progress" aria-hidden="true"><i id="breath-bar"></i></div>
     <button class="btn secondary" id="breath-btn">Começar</button></div>
   <div class="card"><h3>Frase para hoje</h3><p class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</p></div>
   <div class="card"><h3>Se precisar de ajuda agora</h3>
@@ -598,19 +602,85 @@ function viewMente(el){
     d.mood = +b.dataset.mood; save(); render();
     toast('Check-in registrado. Um dia de cada vez.');
   });
-  let breathing = false;
-  $('#breath-btn').onclick = () => {
-    if (breathing) return; breathing = true;
-    const b = $('#breath'); let cycle = 0;
-    const step = () => {
-      if (cycle >= 4 || !document.body.contains(b)) { breathing = false; if (b) b.textContent = 'Respire'; return; }
-      b.textContent = 'Inspire 4s'; b.classList.add('in');
-      setTimeout(() => { b.textContent = 'Segure 4s';
-        setTimeout(() => { b.textContent = 'Solte 6s'; b.classList.remove('in');
-          setTimeout(() => { cycle++; step(); }, 6000); }, 4000); }, 4000);
-    };
-    step();
+  const BREATH_PHRASES = [
+    'Seu corpo ouviu. Agora vai com calma: um passo de cada vez já muda o dia.',
+    'Você não precisa resolver tudo agora. Respira, escolhe o próximo passo e segue.',
+    'A pressa diminuiu um pouco. Leva essa calma com você para o resto do dia.',
+    'Você acabou de cuidar de você por um minuto. Isso conta, e conta muito.',
+    'Nem tudo precisa estar pronto hoje. Você está no caminho, e isso já é movimento.',
+    'As coisas podem ficar mais leves daqui para frente. Começa por este momento.'
+  ];
+  let breathTimer = null;
+  const stopBreathing = (reset = true) => {
+    if (breathTimer) { clearInterval(breathTimer); breathTimer = null; }
+    const b = $('#breath'), count = $('#breath-count'), bar = $('#breath-bar'), btn = $('#breath-btn');
+    if (reset && b) {
+      b.textContent = 'Respire'; b.classList.remove('in'); b.style.transitionDuration = '1s';
+      if (count) count.textContent = '1:00';
+      if (bar) bar.style.width = '0%';
+      if (btn) btn.textContent = 'Começar';
+    }
   };
+  const showBreathPopup = () => {
+    if (!document.body.contains(el)) return;
+    const phrase = BREATH_PHRASES[Math.floor(Math.random() * BREATH_PHRASES.length)];
+    const particles = Array.from({length:22}, (_,i) => {
+      const left = 6 + (i * 41) % 88, size = 4 + (i % 4) * 2, delay = (i % 7) * .28, dur = 3.4 + (i % 5) * .55;
+      return `<span class="breath-particle" style="left:${left}%;width:${size}px;height:${size}px;animation-delay:${delay}s;animation-duration:${dur}s"></span>`;
+    }).join('');
+    const pop = document.createElement('div');
+    pop.className = 'breath-popup'; pop.id = 'breath-popup';
+    pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', 'Respiração concluída');
+    pop.innerHTML = `${particles}<div class="breath-popup-card">
+      <div class="breath-orb">${icon('heart')}</div>
+      <div class="breath-popup-tag">1 MINUTO PARA VOCÊ</div>
+      <p class="breath-popup-phrase">${phrase}</p>
+      <button class="btn" id="breath-popup-close">Fechar</button>
+      <button class="btn ghost" id="breath-popup-again">Respirar de novo</button>
+    </div>`;
+    document.body.appendChild(pop);
+    if (navigator.vibrate) navigator.vibrate([60,40,60]);
+    const close = () => pop.remove();
+    $('#breath-popup-close').onclick = close;
+    $('#breath-popup-again').onclick = () => { close(); startBreathing(); };
+    pop.onclick = e => { if (e.target === pop) close(); };
+    $('#breath-popup-close').focus();
+  };
+  const startBreathing = () => {
+    const b = $('#breath'), count = $('#breath-count'), bar = $('#breath-bar'), btn = $('#breath-btn');
+    if (!b || breathTimer) return;
+    // 4 ciclos de 4·4·6 (56s) + 4s de fechamento livre = 60s exatos.
+    const phases = [];
+    for (let i = 0; i < 4; i++) phases.push(['Inspire',4,'in'],['Segure',4,'in'],['Solte',6,'out']);
+    phases.push(['Respire livre',4,'out']);
+    const total = 60, started = Date.now();
+    let phaseIdx = -1;
+    btn.textContent = 'Parar';
+    const tick = () => {
+      if (!document.body.contains(b)) { stopBreathing(false); return; }
+      const elapsed = (Date.now() - started) / 1000;
+      const remaining = Math.max(0, Math.ceil(total - elapsed));
+      count.textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2,'0');
+      bar.style.width = Math.min(100, elapsed / total * 100) + '%';
+      if (elapsed >= total) {
+        stopBreathing();
+        showBreathPopup();
+        return;
+      }
+      let acc = 0, idx = 0;
+      while (idx < phases.length - 1 && elapsed >= acc + phases[idx][1]) { acc += phases[idx][1]; idx++; }
+      if (idx !== phaseIdx) {
+        phaseIdx = idx;
+        const [label, dur, mode] = phases[idx];
+        b.textContent = label;
+        b.style.transitionDuration = dur + 's';
+        b.classList.toggle('in', mode === 'in');
+      }
+    };
+    tick();
+    breathTimer = setInterval(tick, 100);
+  };
+  $('#breath-btn').onclick = () => { if (breathTimer) stopBreathing(); else startBreathing(); };
 }
 
 /* ---------- Painéis profissionais ---------- */
