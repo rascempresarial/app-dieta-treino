@@ -1,5 +1,5 @@
 'use strict';
-/* Portal da Saúde dos Deuses — front-end de demonstração.
+/* FitClub — front-end de demonstração.
    Sem banco de dados nesta versão: tudo salva no localStorage do aparelho.
    Pacientes/alunos dos painéis são fictícios, rotulados como demonstração. */
 
@@ -130,9 +130,9 @@ const DEFAULT_STATE = {
   phraseIdx:0, startWeight:71, goalWeight:79
 };
 let S;
-try { S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(localStorage.getItem('portal-deuses') || '{}')); }
+try { S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse((localStorage.getItem('fitclub') || localStorage.getItem('portal-deuses')) || '{}')); }
 catch { S = JSON.parse(JSON.stringify(DEFAULT_STATE)); }
-const save = () => localStorage.setItem('portal-deuses', JSON.stringify(S));
+const save = () => localStorage.setItem('fitclub', JSON.stringify(S));
 const day = (k=todayKey()) => (S.days[k] ||= {meals:[],water:0,creatine:false,mood:0,workoutDone:false,exDone:{},loads:{}});
 const todayWorkout = () => WEEK[new Date().getDay()];
 
@@ -166,7 +166,7 @@ function renderLanding(){
   $('#app').innerHTML = `
   <div class="demo-bar">Versão de demonstração · sem banco de dados ainda · dados salvos só neste aparelho</div>
   <section class="hero">
-    <div class="logo"><span class="logo-mark">${icon('bolt')}</span> PORTAL DOS DEUSES</div>
+    <div class="logo"><span class="logo-mark">${icon('bolt')}</span> FITCLUB</div>
     <h1>Treino, dieta e constância em um só lugar.</h1>
     <p>Portal do paciente/aluno com ofensivas e insígnias, painel da nutricionista e painel do personal trainer. Cadastro simples para os primeiros 150 usuários.</p>
   </section>
@@ -194,7 +194,7 @@ function renderLanding(){
     S.theme = selectedProfile === 'nutricionista' ? 'nutri' : 'personal';
     S.tab = selectedProfile === 'paciente' ? 'hoje' : 'painel';
     save(); render();
-    toast('Bem-vindo ao Portal dos Deuses, ' + S.user.name.split(' ')[0] + '!');
+    toast('Bem-vindo ao FitClub, ' + S.user.name.split(' ')[0] + '!');
   };
 }
 
@@ -213,7 +213,7 @@ function render(){
   $('#app').innerHTML = `
   <div class="demo-bar">Demonstração · sem banco ainda · pacientes/alunos fictícios</div>
   <header class="topbar">
-    <div class="logo"><span class="logo-mark">${icon('bolt')}</span><span>Portal<br>dos Deuses</span></div>
+    <div class="logo"><span class="logo-mark">${icon('bolt')}</span><span>FitClub</span></div>
     <div class="theme-toggle" role="tablist" aria-label="Identidade visual">
       <button data-theme-set="nutri" class="${S.theme==='nutri'?'on':''}">Nutri</button>
       <button data-theme-set="personal" class="${S.theme==='personal'?'on':''}">Personal</button>
@@ -485,7 +485,7 @@ function buildShareCard(w, minutes, img){
   x.fillStyle = accent;
   x.beginPath(); x.roundRect(64, 64, 430, 64, 32); x.fill();
   x.fillStyle = nutri && !img ? '#ffffff' : '#11150f';
-  x.font = '800 30px -apple-system, sans-serif'; x.fillText('PORTAL DOS DEUSES', 96, 106);
+  x.font = '800 30px -apple-system, sans-serif'; x.fillText('FITCLUB', 96, 106);
   x.fillStyle = ink; x.font = '900 96px -apple-system, sans-serif';
   x.fillText('Treino', 64, 1010); x.fillText('finalizado!', 64, 1112);
   x.font = '700 44px -apple-system, sans-serif'; x.fillStyle = accent;
@@ -505,7 +505,7 @@ function buildShareCard(w, minutes, img){
       const blob = await (await fetch(url)).blob();
       const file = new File([blob], 'treino-finalizado.png', {type:'image/png'});
       if (navigator.canShare && navigator.canShare({files:[file]}))
-        await navigator.share({files:[file], title:'Treino finalizado', text:'Mais um treino finalizado no Portal dos Deuses.'});
+        await navigator.share({files:[file], title:'Treino finalizado', text:'Mais um treino finalizado no FitClub.'});
       else toast('Compartilhamento direto não disponível aqui. Baixe a imagem.');
     } catch {}
   };
@@ -661,7 +661,7 @@ function viewPainel(el){
   const q = new URLSearchParams(location.search);
   const demo = q.get('demo');
   if (demo && ['paciente','nutricionista','personal'].includes(demo)) {
-    S.user = { name:'Alexsander Demo', email:'demo@portal.local', profile:demo };
+    S.user = { name:'Alexsander Demo', email:'demo@fitclub.local', profile:demo };
     S.theme = q.get('theme') || (demo === 'nutricionista' ? 'nutri' : 'personal');
     S.tab = q.get('tab') || (demo === 'paciente' ? 'hoje' : 'painel');
     save();

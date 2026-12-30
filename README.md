@@ -1,4 +1,4 @@
-# Portal da Saúde dos Deuses
+# FitClub
 
 Sistema web (PWA) de saúde/fitness com duas frentes: **nutricionista** e **personal trainer**,
 mais o portal do paciente/aluno. Primeira versão completa do front-end, **sem banco de dados**:
