@@ -318,3 +318,40 @@ body[data-theme="nutri"] .bottom-nav button.nav-center svg{background:#f3b7c6;co
 .subs-tag{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .food-line.sub{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
 @media (prefers-reduced-motion:reduce){.badge-seal,.seal-medal{animation:none}}
+
+/* ===== Pop-up de insígnia + trava de zoom de toque duplo ===== */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{touch-action:manipulation}
+button,a,input,select,textarea,label,summary,.badge,.badge-seal{touch-action:manipulation}
+.badge{font-family:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;
+  transition:transform .15s,border-color .2s}
+.badge:active{transform:scale(.96)}
+.badge .medal{flex:0 0 auto}
+.badge-popup{position:fixed;inset:0;z-index:96;display:grid;place-items:center;padding:24px;overflow:hidden;
+  background:radial-gradient(circle at 50% 36%,var(--accent-soft) 0%,transparent 58%),rgba(8,10,10,.74);
+  backdrop-filter:blur(10px);animation:breathFade .4s ease both}
+body[data-theme="nutri"] .badge-popup{background:radial-gradient(circle at 50% 36%,rgba(243,183,198,.55) 0%,transparent 58%),rgba(43,33,37,.66)}
+.badge-popup-card{position:relative;width:min(380px,100%);text-align:center;background:var(--surface);color:var(--ink);
+  border:1px solid var(--line);border-radius:30px;padding:32px 24px 24px;box-shadow:0 28px 70px rgba(0,0,0,.38);
+  animation:breathCard .65s cubic-bezier(.2,1.45,.35,1) both}
+.badge-popup-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;
+  background:var(--surface-2);color:var(--muted);font-size:20px;font-weight:800;line-height:1;display:grid;place-items:center}
+.badge-popup-medal{width:96px;height:96px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 14px var(--accent-soft),0 0 54px var(--accent);
+  animation:breathOrb 2.8s ease-in-out infinite}
+.badge-popup-medal svg{width:46px;height:46px}
+.badge-popup.locked .badge-popup-medal{background:var(--surface-2);color:var(--muted);
+  box-shadow:0 0 0 14px var(--surface-2);animation:none;filter:grayscale(.4)}
+body[data-theme="nutri"] .badge-popup.unlocked .badge-popup-medal{background:#f3b7c6;color:#2b1c21;
+  box-shadow:0 0 0 14px rgba(243,183,198,.35),0 0 54px rgba(243,183,198,.8)}
+.badge-popup-tag{font-size:11px;font-weight:900;letter-spacing:.16em;color:var(--accent)}
+body[data-theme="nutri"] .badge-popup-tag{color:#b85c78}
+.badge-popup.locked .badge-popup-tag{color:var(--muted)}
+.badge-popup-name{font-size:26px;margin:8px 0 8px;letter-spacing:-.02em}
+.badge-popup-how{line-height:1.55;color:var(--muted);margin:0 0 16px}
+.badge-popup-meta{font-size:14px;margin-bottom:16px}
+.badge-popup-progress{margin-bottom:16px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.badge-popup-progress .mini-bar{height:9px;margin-bottom:8px}
+.badge-popup-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}
+.badge-popup-card .btn{display:block;width:100%}
+@media (prefers-reduced-motion:reduce){.badge-popup,.badge-popup-card,.badge-popup-medal{animation:none}}

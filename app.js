@@ -160,6 +160,76 @@ function checkStreakBadges(){
   if (S.streaks.water >= 30) unlock('water-30');
 }
 
+/* Detalhe de cada insígnia para o pop-up: como conquistou, critério,
+   pontos/nível e progresso atual (para as ainda bloqueadas). */
+const currentWeight = () => { const l = S.weightLog[S.weightLog.length - 1]; return l ? l.kg : S.startWeight; };
+const dietDays = () => Object.values(S.days || {}).filter(d => (d.meals || []).length >= MEALS.length).length;
+const BADGE_META = {
+  'first-workout': {points:10, how:'Você concluiu seu primeiro treino no Modo Academia. O primeiro passo é o que separa intenção de resultado.', criterion:'Finalizar 1 treino completo', progress:() => [S.workoutsTotal, 1, 'treino']},
+  'streak-5':  {points:25, how:'Você treinou 5 vezes seguidas nos dias programados, sem quebrar a ofensiva de academia.', criterion:'Ofensiva de academia em 5 treinos', progress:() => [Math.max(S.streaks.gym, S.streakBest.gym), 5, 'treinos seguidos']},
+  'streak-10': {points:50, how:'Dez treinos seguidos nos dias programados. Constância de verdade, não sorte.', criterion:'Ofensiva de academia em 10 treinos', progress:() => [Math.max(S.streaks.gym, S.streakBest.gym), 10, 'treinos seguidos']},
+  'streak-20': {points:100, how:'Vinte treinos seguidos sem falhar nos dias programados. Isso já é estilo de vida.', criterion:'Ofensiva de academia em 20 treinos', progress:() => [Math.max(S.streaks.gym, S.streakBest.gym), 20, 'treinos seguidos']},
+  'creatine-7':   {points:15, how:'Uma semana inteira de creatina diária, sem falhar um dia.', criterion:'7 dias seguidos de creatina', progress:() => [Math.max(S.streaks.creatine, S.streakBest.creatine), 7, 'dias de creatina']},
+  'creatine-30':  {points:40, how:'Um mês de creatina diária. O hábito simples que você manteve todos os dias.', criterion:'30 dias seguidos de creatina', progress:() => [Math.max(S.streaks.creatine, S.streakBest.creatine), 30, 'dias de creatina']},
+  'creatine-60':  {points:70, how:'Dois meses de creatina diária sem interrupção. Disciplina silenciosa.', criterion:'60 dias seguidos de creatina', progress:() => [Math.max(S.streaks.creatine, S.streakBest.creatine), 60, 'dias de creatina']},
+  'creatine-100': {points:120, how:'Cem dias de creatina diária. Pouca gente sustenta um hábito por tanto tempo.', criterion:'100 dias seguidos de creatina', progress:() => [Math.max(S.streaks.creatine, S.streakBest.creatine), 100, 'dias de creatina']},
+  'water-10': {points:25, how:'Dez dias bebendo mais de 3 litros de água. Hidratação levada a sério.', criterion:'10 dias com 3 L+ de água', progress:() => [Math.max(S.streaks.water, S.streakBest.water), 10, 'dias de 3 L+']},
+  'water-30': {points:60, how:'Trinta dias de hidratação completa, acima de 3 litros por dia.', criterion:'30 dias com 3 L+ de água', progress:() => [Math.max(S.streaks.water, S.streakBest.water), 30, 'dias de 3 L+']},
+  'pr-first': {points:25, how:'Você superou uma carga anterior e registrou seu primeiro novo recorde.', criterion:'Superar 1 carga anterior', progress:() => [S.prCount, 1, 'recorde']},
+  'pr-5': {points:60, how:'Cinco novos recordes de carga. Força subindo de forma consistente.', criterion:'5 novos recordes de carga', progress:() => [S.prCount, 5, 'recordes']},
+  'weight-1': {points:25, how:'A balança subiu o primeiro quilo desde o início do protocolo.', criterion:'Ganhar 1 kg desde o início', progress:() => [Math.max(0, +(currentWeight() - S.startWeight).toFixed(1)), 1, 'kg ganhos']},
+  'weight-4': {points:60, how:'Quatro quilos ganhos: meio caminho do objetivo, com o corpo preenchendo.', criterion:'Ganhar 4 kg desde o início', progress:() => [Math.max(0, +(currentWeight() - S.startWeight).toFixed(1)), 4, 'kg ganhos']},
+  'weight-goal': {points:150, how:'Você chegou ao peso objetivo do protocolo. Meta batida.', criterion:'Chegar ao peso objetivo', progress:() => [Math.max(0, +(currentWeight() - S.startWeight).toFixed(1)), Math.max(1, S.goalWeight - S.startWeight), 'kg ganhos']},
+  'photo-first': {points:15, how:'Você registrou sua primeira foto de evolução. É assim que a mudança aparece.', criterion:'Registrar 1 foto de evolução', progress:() => [S.photos, 1, 'foto']},
+  'mind-7': {points:25, how:'Uma semana de check-ins da Mente, cuidando da cabeça junto com o corpo.', criterion:'7 check-ins da Mente', progress:() => [S.mindCheckins, 7, 'check-ins']},
+  'diet-7': {points:40, how:'Uma semana seguindo o cardápio completo, refeição por refeição.', criterion:'7 dias de cardápio completo', progress:() => [dietDays(), 7, 'dias de cardápio']}
+};
+const badgeLevel = pts => pts >= 100 ? 'Ouro' : pts >= 40 ? 'Prata' : 'Bronze';
+const fmtBadgeDate = k => {
+  const [y,m,d] = String(k).split('-').map(Number);
+  return (y && m && d) ? new Date(y, m - 1, d).toLocaleDateString('pt-BR', {day:'numeric', month:'long', year:'numeric'}) : '';
+};
+function showBadgePopup(id){
+  const b = BADGES.find(x => x[0] === id); if (!b) return;
+  const [, name, desc, ic] = b;
+  const meta = BADGE_META[id] || {points:10, how:desc, criterion:desc, progress:null};
+  const unlockedAt = S.badges[id];
+  const [cur, goal, unit] = meta.progress ? meta.progress() : [0, 1, ''];
+  const pct = Math.min(100, Math.round(cur / goal * 100));
+  const missing = Math.max(0, +(goal - cur).toFixed(1));
+  document.getElementById('badge-popup')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'badge-popup' + (unlockedAt ? ' unlocked' : ' locked');
+  pop.id = 'badge-popup';
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-label', 'Insígnia ' + name);
+  pop.innerHTML = `<div class="badge-popup-card">
+    <button class="badge-popup-x" id="badge-popup-x" aria-label="Fechar">×</button>
+    <div class="badge-popup-medal">${icon(ic)}</div>
+    <div class="badge-popup-tag">${unlockedAt ? 'INSÍGNIA DESBLOQUEADA' : 'AINDA BLOQUEADA'}</div>
+    <h2 class="badge-popup-name">${esc(name)}</h2>
+    <p class="badge-popup-how">${unlockedAt ? esc(meta.how) : 'Para conquistar: ' + esc(meta.criterion.toLowerCase()) + '.'}</p>
+    ${unlockedAt
+      ? `<div class="badge-popup-meta"><span>Conquistada em <strong>${fmtBadgeDate(unlockedAt)}</strong></span></div>`
+      : `<div class="badge-popup-progress"><div class="mini-bar"><i style="width:${pct}%"></i></div>
+         <span>${String(cur).replace('.', ',')} de ${goal} ${unit} · faltam ${String(missing).replace('.', ',')}</span></div>`}
+    <div class="badge-popup-chips">
+      <span class="chip">Nível ${badgeLevel(meta.points)}</span>
+      <span class="chip">${meta.points} pontos</span>
+      <span class="chip">${esc(meta.criterion)}</span>
+    </div>
+    <button class="btn" id="badge-popup-close">${unlockedAt ? 'Boa, continuar' : 'Entendi, bora buscar'}</button>
+  </div>`;
+  document.body.appendChild(pop);
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  pop.addEventListener('click', e => { if (e.target === pop) close(); });
+  pop.querySelector('#badge-popup-close').onclick = close;
+  pop.querySelector('#badge-popup-x').onclick = close;
+  pop.querySelector('#badge-popup-close').focus();
+}
+
 /* ---------- Acesso por código (ID de 12 caracteres) ----------
    Demonstração: códigos e cadastros ficam no localStorage deste aparelho.
    Produção (Supabase): o código vira convite/ID público e a autenticação
@@ -361,7 +431,7 @@ function recentBadgeSeal(){
     .sort((a,b) => String(S.badges[b[0]]).localeCompare(String(S.badges[a[0]])));
   if (unlocked.length) {
     const [id,name,,ic] = unlocked[0];
-    return `<button class="badge-seal" id="badge-seal" aria-label="Conquista recente: ${esc(name)}. Ver insígnias">
+    return `<button class="badge-seal" id="badge-seal" data-badge-id="${id}" aria-label="Conquista recente: ${esc(name)}. Ver detalhes da insígnia">
       <span class="seal-medal">${icon(ic)}</span>
       <span class="seal-text"><small>Conquista recente</small><strong>${esc(name)}</strong></span>
     </button>`;
@@ -374,7 +444,7 @@ function recentBadgeSeal(){
     ['streak-5', S.streaks.gym, 5, 'treinos seguidos']
   ].map(([id,cur,goal,unit]) => ({ b: BADGES.find(x => x[0] === id), cur, goal, unit, ratio: cur / goal }))
    .sort((a,b) => b.ratio - a.ratio)[0];
-  return `<button class="badge-seal next" id="badge-seal" aria-label="Próxima insígnia: ${esc(next.b[1])}. Ver insígnias">
+  return `<button class="badge-seal next" id="badge-seal" data-badge-id="${next.b[0]}" aria-label="Próxima insígnia: ${esc(next.b[1])}. Ver detalhes da insígnia">
     <span class="seal-medal">${icon(next.b[3])}</span>
     <span class="seal-text"><small>Próxima insígnia · ${next.cur}/${next.goal} ${next.unit}</small><strong>${esc(next.b[1])}</strong></span>
   </button>`;
@@ -419,7 +489,7 @@ function viewHoje(el){
     ${S.user.code ? `<div class="reminder"><span class="time">ID</span><span>Seu código de acesso: <strong>${esc(S.user.code)}</strong></span></div>` : ''}
   </details>`;
   $('#phrase').onclick = () => { S.phraseIdx++; save(); render(); };
-  const seal = $('#badge-seal'); if (seal) seal.onclick = () => { S.tab = 'progresso'; save(); render(); window.scrollTo(0,0); };
+  const seal = $('#badge-seal'); if (seal) seal.onclick = () => showBadgePopup(seal.dataset.badgeId);
   const go = $('#go-treino'); if (go) go.onclick = () => { S.tab = 'treino'; save(); render(); };
   $$('[data-meal]').forEach(b => b.onclick = () => {
     const i = +b.dataset.meal;
@@ -772,9 +842,10 @@ function viewProgresso(el){
   </div>
   <h2>${unlocked} de ${BADGES.length} insígnias</h2>
   <div class="badge-grid">${BADGES.map(([id,name,desc,ic]) => `
-    <div class="badge ${S.badges[id] ? 'unlocked' : 'locked'}">
-      <div class="medal">${icon(ic)}</div><div class="b-name">${name}</div>
-      <div class="b-desc">${S.badges[id] ? 'Desbloqueada' : desc}</div></div>`).join('')}
+    <button type="button" class="badge ${S.badges[id] ? 'unlocked' : 'locked'}" data-badge="${id}"
+      aria-label="Insígnia ${name}, ${S.badges[id] ? 'desbloqueada' : 'bloqueada'}. Ver detalhes">
+      <span class="medal">${icon(ic)}</span><span class="b-name">${name}</span>
+      <span class="b-desc">${S.badges[id] ? 'Desbloqueada · toque para ver' : desc}</span></button>`).join('')}
   </div>
   <p class="muted small">Insígnia desbloqueada nunca se perde, mesmo se a ofensiva quebrar.</p>`;
   $('#weight-form').onsubmit = e => {
@@ -787,6 +858,7 @@ function viewProgresso(el){
     if (kg >= S.goalWeight) unlock('weight-goal');
     save(); render(); toast('Peso registrado: ' + kg + ' kg.');
   };
+  $$('[data-badge]').forEach(b => b.onclick = () => showBadgePopup(b.dataset.badge));
 }
 
 /* ---------- Mente ---------- */
@@ -1064,3 +1136,16 @@ function viewPainel(el){
   }
 })();
 render();
+
+/* Pegada de app: toque duplo não dá zoom. touch-action:manipulation (CSS)
+   resolve na maioria dos navegadores; aqui vai o reforço para iOS antigo,
+   sem bloquear rolagem nem toques rápidos em botões diferentes. */
+document.addEventListener('dblclick', e => e.preventDefault(), { passive:false });
+let lastTouchEnd = 0, lastTouchTarget = null;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  const t = e.target;
+  const isField = t.closest && t.closest('input,textarea,select');
+  if (!isField && now - lastTouchEnd < 320 && t === lastTouchTarget) e.preventDefault();
+  lastTouchEnd = now; lastTouchTarget = t;
+}, { passive:false });

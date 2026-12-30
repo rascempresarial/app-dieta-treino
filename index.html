@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101613">
 <title>FitClub</title>
 <meta name="description" content="Treino, dieta, ofensivas e insígnias em um só app. Frentes de nutricionista e personal trainer.">
@@ -14,14 +14,14 @@
 <meta name="apple-mobile-web-app-title" content="FitClub">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body data-theme="personal">
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="assets/gifs.js?v=8"></script>
-<script src="assets/foods.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="assets/gifs.js?v=9"></script>
+<script src="assets/foods.js?v=9"></script>
+<script src="app.js?v=9"></script>
 <script>
 if ('serviceWorker' in navigator) {
   // Nova versão assume na hora: recarrega uma única vez quando o
@@ -29,9 +29,9 @@ if ('serviceWorker' in navigator) {
   let recarregou = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (recarregou) return;
-    if (sessionStorage.getItem('fitclub-sw-reload') === '8') return;
+    if (sessionStorage.getItem('fitclub-sw-reload') === '9') return;
     recarregou = true;
-    sessionStorage.setItem('fitclub-sw-reload', '8');
+    sessionStorage.setItem('fitclub-sw-reload', '9');
     location.reload();
   });
   window.addEventListener('load', () => {
