@@ -398,7 +398,7 @@ function renderLanding(){
         <div class="field"><label>Você é</label>
           <div class="chips" id="signup-profiles">
             ${[['paciente','Aluno / paciente'],['nutricionista','Nutricionista'],['personal','Personal']]
-              .map(([id,t]) => `<button type="button" class="chip ${signupProfile===id?'chip-on':''}" data-signup-profile="${id}">${t}</button>`).join('')}
+              .map(([id,t]) => `<button type="button" class="chip ${signupProfile===id?'chip-on':''}" data-signup-profile="${id}" aria-pressed="${signupProfile===id}">${t}</button>`).join('')}
           </div></div>
         <button class="btn" type="submit">Criar meu código</button>
       </form>
@@ -464,9 +464,9 @@ function render(){
   <div class="demo-bar">Demonstração · sem banco ainda · pacientes/alunos fictícios</div>
   <header class="topbar">
     <div class="logo"><span class="logo-mark">${icon('bolt')}</span><span>FitClub</span></div>
-    <div class="theme-toggle" role="tablist" aria-label="Identidade visual">
-      <button data-theme-set="nutri" class="${S.theme==='nutri'?'on':''}">Nutri</button>
-      <button data-theme-set="personal" class="${S.theme==='personal'?'on':''}">Personal</button>
+    <div class="theme-toggle" role="group" aria-label="Identidade visual">
+      <button data-theme-set="nutri" aria-pressed="${S.theme==='nutri'}" class="${S.theme==='nutri'?'on':''}">Nutri</button>
+      <button data-theme-set="personal" aria-pressed="${S.theme==='personal'}" class="${S.theme==='personal'?'on':''}">Personal</button>
     </div>
     <button class="avatar" id="profile-btn" title="Abrir perfil" aria-label="Abrir perfil">${esc(first[0] || 'D')}</button>
   </header>
@@ -533,10 +533,10 @@ function viewHoje(el){
   <h2>Checks de hoje</h2>
   <div class="card">
     ${MEALS.map((m,i) => `<div class="check-row ${d.meals.includes(i)?'done':''}">
-      <button class="check-btn ${d.meals.includes(i)?'done':''}" data-meal="${i}" aria-label="Marcar refeição">${icon('check')}</button>
+      <button class="check-btn ${d.meals.includes(i)?'done':''}" data-meal="${i}" aria-pressed="${d.meals.includes(i)}" aria-label="Marcar refeição">${icon('check')}</button>
       <div class="grow"><h3>${m[0]} · ${m[1]}</h3><span class="muted small">${m[3]}</span></div></div>`).join('')}
     <div class="check-row ${d.creatine?'done':''}">
-      <button class="check-btn ${d.creatine?'done':''}" id="ck-creatine" aria-label="Marcar creatina">${icon('check')}</button>
+      <button class="check-btn ${d.creatine?'done':''}" id="ck-creatine" aria-pressed="${!!d.creatine}" aria-label="Marcar creatina">${icon('check')}</button>
       <div class="grow"><h3>Creatina 5 g</h3><span class="muted small">Todo dia, inclusive descanso</span></div></div>
     <div class="check-row">
       <span class="check-btn ${d.water>=3?'done':''}" style="color:${d.water>=3?'#fff':'var(--accent)'}">${icon('drop')}</span>
@@ -640,7 +640,7 @@ function viewTreino(el){
     <div class="clock" id="timer-clock">0:00</div>
     <div class="progress"><i id="timer-bar" style="width:0%"></i></div>
     <div class="preset-row">
-      ${[60,90,120,180].map(s => `<button class="preset" data-timer="${s}">${fmtClock(s)}</button>`).join('')}
+      ${[60,90,120,180].map(s => `<button class="preset" data-timer="${s}" aria-pressed="false">${fmtClock(s)}</button>`).join('')}
       <button class="preset" id="timer-stop">Parar</button>
     </div>
     <p class="muted small" style="margin:0">Orientação: compostos 2–3 min · isoladores 60–90 s. Marcar exercício feito dispara o descanso dele.</p>
@@ -663,8 +663,8 @@ function viewTreino(el){
   </article>`; }).join('')}
   <button class="btn" id="finish" ${doneCount ? '' : 'disabled style="opacity:.45"'}>${icon('spark')} Finalizar treino</button>
   <p class="muted small" style="text-align:center">Ao finalizar: celebração, foto do momento e card para compartilhar.</p>`;
-  $$('[data-timer]').forEach(b => b.onclick = () => startTimer(+b.dataset.timer));
-  $('#timer-stop').onclick = () => { clearInterval(timerInt); timerLeft = 0; const c = $('#timer-clock'); if (c) { c.textContent = '0:00'; c.classList.remove('running'); } };
+  $$('[data-timer]').forEach(b => b.onclick = () => { $$('[data-timer]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); startTimer(+b.dataset.timer); });
+  $('#timer-stop').onclick = () => { $$('[data-timer]').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed','false'); }); clearInterval(timerInt); timerLeft = 0; const c = $('#timer-clock'); if (c) { c.textContent = '0:00'; c.classList.remove('running'); } };
   $$('[data-load]').forEach(inp => inp.onchange = () => {
     const [id, si, field] = inp.dataset.load.split(':');
     d.loads[id] ||= [{},{},{}];
@@ -887,7 +887,7 @@ function viewDieta(el){
   <h2>Lista de compras do ticket</h2>
   <div class="card">
     ${SHOPPING.map((item,i) => `<div class="check-row ${S.shopping[i]?'done':''}">
-      <button class="check-btn ${S.shopping[i]?'done':''}" data-shop="${i}" aria-label="Marcar item">${icon('check')}</button>
+      <button class="check-btn ${S.shopping[i]?'done':''}" data-shop="${i}" aria-pressed="${!!S.shopping[i]}" aria-label="Marcar item">${icon('check')}</button>
       <div class="grow">${item}</div></div>`).join('')}
     <button class="btn secondary" id="shop-reset" style="margin-top:12px">Desmarcar tudo</button>
   </div>`;
