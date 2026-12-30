@@ -1,0 +1,670 @@
+'use strict';
+/* Portal da Saúde dos Deuses — front-end de demonstração.
+   Sem banco de dados nesta versão: tudo salva no localStorage do aparelho.
+   Pacientes/alunos dos painéis são fictícios, rotulados como demonstração. */
+
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayKey = () => new Date().toISOString().slice(0,10);
+
+const ICONS = {
+  flame:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3-1.5 4.6-2.8 6C7.9 9.4 7 11 7 13a5 5 0 0 0 10 0c0-1.5-.6-2.8-1.4-4-.3 1-.9 1.7-1.8 2.2.3-2.9-.5-6.4-1.8-9.2z"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg>',
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>',
+  dumbbell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10"/></svg>',
+  apple:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-1-2.4.4-4.6 3-5 .2 2.6-1.2 4.6-3 5z"/><path d="M12 8c-4-2.6-8 .4-8 4.6C4 17 7.4 21 9.6 21c1 0 1.5-.4 2.4-.4s1.4.4 2.4.4c2.2 0 5.6-4 5.6-8.4C20 8.4 16 5.4 12 8z"/></svg>',
+  medal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5 6 3h4l2 4 2-4h4l-2.5 6.5"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S3.5 15.4 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.8-8.5 10.9-8.5 10.9z"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 5.6a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .6 3.3 2.1 3.7 4.7"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke-linejoin="round"/></svg>',
+  drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>',
+  leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 12 4.5 20 4c.5 8-4 15-12 15"/><path d="M5 19c2-5 5.5-8.5 10-10.5"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7 12 2.5 16.5 7"/><path d="M5 12v8h14v-8"/></svg>',
+  download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10.5 12 15.5l5-5"/><path d="M4 20h16"/></svg>',
+  spark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3 3 .9-3 .9L19 23l-.9-3.2-3-.9 3-.9L19 15z"/></svg>'
+};
+const icon = n => ICONS[n] || '';
+
+const PHRASES = [
+  'Constância vence intensidade. Hoje é mais um tijolo.',
+  'Você não precisa estar motivado. Precisa aparecer.',
+  'O shape é construído nos dias comuns.',
+  'Um treino de cada vez. Uma refeição de cada vez.',
+  'Disciplina é escolher o que você quer mais, não o que quer agora.',
+  'Daqui a 3 meses você vai agradecer por ter começado hoje.',
+  'Sem atalho: comer, treinar, dormir, repetir.',
+  'A ofensiva não se mantém sozinha. Acende a chama de hoje.'
+];
+
+const EX = {
+  'supino-reto':['Supino reto com barra','Peito','4 × 6–10',150,'Desce controlado até o peito, sobe empurrando o chão com os pés.'],
+  'supino-inclinado':['Supino inclinado com halteres','Peito','3 × 8–12',90,'Banco a 30°, halteres descem na linha do peito.'],
+  'remada-curvada':['Remada curvada','Costas','4 × 6–10',150,'Tronco firme a 45°, puxa a barra para o umbigo.'],
+  'puxada-alta':['Puxada alta','Costas','3 × 10–12',90,'Peito aberto, cotovelos descem para as costelas.'],
+  'desenvolvimento':['Desenvolvimento com halteres','Ombros','3 × 8–10',120,'Sem arquear a lombar; sobe até quase encostar os halteres.'],
+  'rosca-direta':['Rosca direta','Bíceps','3 × 10–12',60,'Cotovelos fixos ao lado do corpo.'],
+  'triceps-polia':['Tríceps na polia','Tríceps','3 × 10–14',60,'Estende tudo embaixo, volta devagar.'],
+  'agachamento':['Agachamento livre','Pernas','4 × 6–10',180,'Joelhos acompanham a ponta dos pés, peito alto.'],
+  'leg-press':['Leg press 45°','Pernas','3 × 10–12',120,'Não trava o joelho no topo.'],
+  'cadeira-extensora':['Cadeira extensora','Quadríceps','3 × 12–15',60,'Segura 1 segundo no topo de cada repetição.'],
+  'mesa-flexora':['Mesa flexora','Posterior','3 × 10–12',90,'Quadril colado no banco o tempo todo.'],
+  'panturrilha':['Panturrilha em pé','Panturrilhas','4 × 12–15',60,'Amplitude completa: desce bem, sobe na ponta.'],
+  'barra-fixa':['Barra fixa (ou graviton)','Costas','4 × 6–10',150,'Começa pendurado, sobe até o queixo passar a barra.'],
+  'remada-unilateral':['Remada unilateral','Costas','3 × 10–12',90,'Puxa o halter para o quadril, sem girar o tronco.'],
+  'elevacao-lateral':['Elevação lateral','Ombros','4 × 12–15',60,'Sobe até a altura do ombro, cotovelo levemente flexionado.'],
+  'face-pull':['Face pull','Ombros / postura','3 × 12–15',60,'Puxa para a testa, abrindo os cotovelos.'],
+  'rosca-martelo':['Rosca martelo','Bíceps / antebraço','3 × 10–12',60,'Pegada neutra, sem balançar o corpo.'],
+  'triceps-testa':['Tríceps testa','Tríceps','3 × 8–12',90,'Cotovelos apontando para o teto.'],
+  'stiff-romeno':['Stiff romeno','Posterior / glúteos','4 × 8–10',150,'Quadril para trás, barra colada nas pernas.'],
+  'afundo':['Afundo com halteres','Pernas','3 × 10 cada perna',90,'Passo longo, tronco levemente inclinado à frente.']
+};
+
+const WORKOUTS = {
+  'Upper A':{focus:'Peito, costas, ombros e braços',ex:['supino-reto','remada-curvada','supino-inclinado','puxada-alta','desenvolvimento','rosca-direta','triceps-polia']},
+  'Lower A':{focus:'Pernas completo',ex:['agachamento','leg-press','cadeira-extensora','mesa-flexora','panturrilha']},
+  'Upper B':{focus:'Costas, ombros e braços',ex:['barra-fixa','remada-unilateral','elevacao-lateral','face-pull','rosca-martelo','triceps-testa']},
+  'Lower B':{focus:'Posterior, glúteos e panturrilha',ex:['stiff-romeno','afundo','mesa-flexora','cadeira-extensora','panturrilha']},
+  'Ombros e braços':{focus:'Ombros, bíceps e tríceps',ex:['desenvolvimento','elevacao-lateral','face-pull','rosca-direta','rosca-martelo','triceps-testa']}
+};
+/* 0=domingo ... 6=sábado. Descanso: segunda e sábado. */
+const WEEK = {0:'Ombros e braços',1:null,2:'Upper A',3:'Lower A',4:'Upper B',5:'Lower B',6:null};
+const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+const MEALS = [
+  ['07:00','Café da manhã','3 ovos mexidos, 2 fatias de pão, banana e café com leite','~620 kcal · 34 g proteína'],
+  ['10:00','Lanche no trabalho','Whey com água ou iogurte + fruta','~220 kcal · 24 g proteína'],
+  ['12:30','Almoço','Arroz, feijão, peito de frango, beterraba e salada com azeite','~850 kcal · 55 g proteína'],
+  ['17:30','Pré-treino','Suco de beterraba + pão com pasta de amendoim e mel','~420 kcal · 12 g proteína'],
+  ['21:00','Jantar pós-treino','Macarrão com patinho moído, brócolis e tomate','~780 kcal · 48 g proteína'],
+  ['22:30','Antes de dormir','Leite com aveia e leite em pó','~350 kcal · 18 g proteína']
+];
+const SHOPPING = ['Arroz 5 kg','Feijão 2 kg','Macarrão 1 kg','Aveia 500 g','Ovos bandeja 30','Peito de frango 3 kg','Sobrecoxa 2 kg','Leite 6 L','Banana 2 dúzias','Pão de forma','Pasta de amendoim','Beterraba 1 kg','Vegetais da estação'];
+const REMINDERS = [['07:00','Pesagem (3× na semana)'],['10:00','Lanche proteico no trabalho'],['12:30','Creatina 5 g no almoço'],['15:00','Completar 2 L de água'],['17:30','Pré-treino: suco de beterraba'],['19:40','Treino do dia'],['21:30','Check-in da Mente']];
+
+const BADGES = [
+  ['first-workout','Primeiro treino','Concluir o primeiro treino','dumbbell'],
+  ['streak-5','5 treinos seguidos','Ofensiva de academia em 5','flame'],
+  ['streak-10','10 treinos seguidos','Ofensiva de academia em 10','flame'],
+  ['streak-20','20 treinos seguidos','Ofensiva de academia em 20','flame'],
+  ['creatine-7','7 dias de creatina','Uma semana sem falhar','bolt'],
+  ['creatine-30','30 dias de creatina','Um mês de creatina diária','bolt'],
+  ['creatine-60','60 dias de creatina','Dois meses de creatina diária','bolt'],
+  ['creatine-100','100 dias de creatina','Cem dias de creatina diária','bolt'],
+  ['water-10','10 dias de 3 L+','Dez dias bebendo mais de 3 litros','drop'],
+  ['water-30','30 dias de 3 L+','Trinta dias de hidratação completa','drop'],
+  ['pr-first','Primeiro novo recorde','Superar uma carga anterior','medal'],
+  ['pr-5','5 recordes','Cinco novos recordes de carga','medal'],
+  ['weight-1','+1 kg na balança','Primeiro quilo ganho','chart'],
+  ['weight-4','+4 kg na balança','Meio caminho do objetivo','chart'],
+  ['weight-goal','Meta batida','Chegar ao peso objetivo','spark'],
+  ['photo-first','Primeiro registro','Foto de evolução registrada','camera'],
+  ['mind-7','7 check-ins da Mente','Uma semana cuidando da cabeça','heart'],
+  ['diet-7','7 dias de cardápio','Uma semana seguindo o plano','apple']
+];
+
+/* Pacientes/alunos fictícios de demonstração — nenhum dado real. */
+const DEMO_PATIENTS = [
+  {name:'Paciente Demo 1',goal:'Emagrecimento',adherence:86,weight:'-2,4 kg no mês',streak:12,note:'Adesão alta; revisar lanche da tarde.'},
+  {name:'Paciente Demo 2',goal:'Hipertrofia',adherence:72,weight:'+1,1 kg no mês',streak:6,note:'Pular refeições no trabalho; sugerir shake.'},
+  {name:'Paciente Demo 3',goal:'Saúde e bem-estar',adherence:64,weight:'-0,8 kg no mês',streak:3,note:'Água abaixo da meta; reforçar lembretes.'},
+  {name:'Paciente Demo 4',goal:'Definição',adherence:91,weight:'-1,6 kg no mês',streak:18,note:'Pronta para ajustar macros.'}
+];
+const DEMO_STUDENTS = [
+  {name:'Aluno Demo 1',goal:'Hipertrofia',freq:'5 de 5 treinos',streak:14,pr:'Supino 60 kg',note:'Progressão estável; subir carga no Lower A.'},
+  {name:'Aluno Demo 2',goal:'Emagrecimento',freq:'3 de 4 treinos',streak:4,pr:'Leg press 140 kg',note:'Faltou sexta; chamar no WhatsApp.'},
+  {name:'Aluno Demo 3',goal:'Força',freq:'4 de 4 treinos',streak:9,pr:'Agachamento 90 kg',note:'Novo recorde esta semana.'},
+  {name:'Aluno Demo 4',goal:'Condicionamento',freq:'2 de 3 treinos',streak:2,pr:'Barra fixa 6 reps',note:'Revisar horário dos treinos.'}
+];
+
+const DEFAULT_STATE = {
+  user:null, theme:'personal', tab:'hoje',
+  days:{},            // 'YYYY-MM-DD': {meals:[],water:0,creatine:false,mood:0,workoutDone:false,exDone:{},loads:{}}
+  streaks:{gym:0,creatine:0,water:0}, streakBest:{gym:0,creatine:0,water:0},
+  lastGymDay:null, lastCreatineDay:null, lastWaterDay:null,
+  badges:{}, prs:{}, prCount:0, workoutsTotal:0,
+  shopping:{}, planNutri:'', planPersonal:'', weightLog:[], photos:0, mindCheckins:0,
+  phraseIdx:0, startWeight:71, goalWeight:79
+};
+let S;
+try { S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(localStorage.getItem('portal-deuses') || '{}')); }
+catch { S = JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+const save = () => localStorage.setItem('portal-deuses', JSON.stringify(S));
+const day = (k=todayKey()) => (S.days[k] ||= {meals:[],water:0,creatine:false,mood:0,workoutDone:false,exDone:{},loads:{}});
+const todayWorkout = () => WEEK[new Date().getDay()];
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function unlock(id){
+  if (S.badges[id]) return false;
+  S.badges[id] = todayKey(); save();
+  const b = BADGES.find(x => x[0] === id);
+  if (b) setTimeout(() => toast('Insígnia desbloqueada: ' + b[1]), 350);
+  return true;
+}
+function checkStreakBadges(){
+  if (S.streaks.gym >= 5) unlock('streak-5');
+  if (S.streaks.gym >= 10) unlock('streak-10');
+  if (S.streaks.gym >= 20) unlock('streak-20');
+  if (S.streaks.creatine >= 7) unlock('creatine-7');
+  if (S.streaks.creatine >= 30) unlock('creatine-30');
+  if (S.streaks.creatine >= 60) unlock('creatine-60');
+  if (S.streaks.creatine >= 100) unlock('creatine-100');
+  if (S.streaks.water >= 10) unlock('water-10');
+  if (S.streaks.water >= 30) unlock('water-30');
+}
+
+/* ---------- Cadastro / entrada ---------- */
+let selectedProfile = 'paciente';
+function renderLanding(){
+  document.body.dataset.theme = selectedProfile === 'nutricionista' ? 'nutri' : 'personal';
+  $('#app').innerHTML = `
+  <div class="demo-bar">Versão de demonstração · sem banco de dados ainda · dados salvos só neste aparelho</div>
+  <section class="hero">
+    <div class="logo"><span class="logo-mark">${icon('bolt')}</span> PORTAL DOS DEUSES</div>
+    <h1>Treino, dieta e constância em um só lugar.</h1>
+    <p>Portal do paciente/aluno com ofensivas e insígnias, painel da nutricionista e painel do personal trainer. Cadastro simples para os primeiros 150 usuários.</p>
+  </section>
+  <h2>Como você entra?</h2>
+  <div class="profile-grid" id="profiles">
+    ${[['paciente','Paciente / aluno','Seu treino, sua dieta, suas ofensivas','heart','ico-user'],
+       ['nutricionista','Nutricionista','Pacientes, plano alimentar e adesão','leaf','ico-nutri'],
+       ['personal','Personal trainer','Alunos, treinos, cargas e frequência','dumbbell','ico-personal']]
+      .map(([id,t,d,ic,cls]) => `
+      <button class="profile-card ${selectedProfile===id?'selected':''}" data-profile="${id}">
+        <span class="profile-ico ${cls}">${icon(ic)}</span>
+        <span><h3>${t}</h3><span class="muted small">${d}</span></span>
+      </button>`).join('')}
+  </div>
+  <form id="signup" class="card">
+    <div class="field"><label for="f-name">Nome</label><input id="f-name" required autocomplete="name" placeholder="Seu nome"></div>
+    <div class="field"><label for="f-email">E-mail</label><input id="f-email" type="email" required autocomplete="email" placeholder="voce@email.com"></div>
+    <button class="btn" type="submit">Entrar no portal</button>
+    <p class="muted small" style="text-align:center;margin:12px 0 0">Nesta versão o cadastro é local e demonstrativo. O login real entra com o banco de dados.</p>
+  </form>`;
+  $$('#profiles .profile-card').forEach(b => b.onclick = () => { selectedProfile = b.dataset.profile; renderLanding(); });
+  $('#signup').onsubmit = e => {
+    e.preventDefault();
+    S.user = { name: $('#f-name').value.trim(), email: $('#f-email').value.trim(), profile: selectedProfile };
+    S.theme = selectedProfile === 'nutricionista' ? 'nutri' : 'personal';
+    S.tab = selectedProfile === 'paciente' ? 'hoje' : 'painel';
+    save(); render();
+    toast('Bem-vindo ao Portal dos Deuses, ' + S.user.name.split(' ')[0] + '!');
+  };
+}
+
+/* ---------- Shell ---------- */
+function navItems(){
+  if (!S.user || S.user.profile === 'paciente')
+    return [['hoje','Hoje','home'],['treino','Treino','dumbbell'],['dieta','Dieta','apple'],['progresso','Insígnias','medal'],['mente','Mente','heart']];
+  return [['painel','Painel','users'],['progresso','Insígnias','medal'],['mente','Mente','heart']];
+}
+function render(){
+  if (!S.user) return renderLanding();
+  document.body.dataset.theme = S.theme;
+  const views = { hoje:viewHoje, treino:viewTreino, dieta:viewDieta, progresso:viewProgresso,
+                  mente:viewMente, painel:viewPainel };
+  const first = S.user.name.split(' ')[0];
+  $('#app').innerHTML = `
+  <div class="demo-bar">Demonstração · sem banco ainda · pacientes/alunos fictícios</div>
+  <header class="topbar">
+    <div class="logo"><span class="logo-mark">${icon('bolt')}</span><span>Portal<br>dos Deuses</span></div>
+    <div class="theme-toggle" role="tablist" aria-label="Identidade visual">
+      <button data-theme-set="nutri" class="${S.theme==='nutri'?'on':''}">Nutri</button>
+      <button data-theme-set="personal" class="${S.theme==='personal'?'on':''}">Personal</button>
+    </div>
+    <button class="avatar" id="logout" title="Sair / trocar perfil">${esc(first[0] || 'D')}</button>
+  </header>
+  <main id="view"></main>
+  <nav class="bottom-nav">
+    ${navItems().map(([id,label,ic]) => `<button data-tab="${id}" class="${S.tab===id?'on':''}">${icon(ic)}${label}</button>`).join('')}
+  </nav>`;
+  $$('[data-theme-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; save(); render(); });
+  $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); window.scrollTo(0,0); });
+  $('#logout').onclick = () => { if (confirm('Sair e voltar ao cadastro? Seus registros locais continuam salvos.')) { S.user = null; save(); render(); } };
+  (views[S.tab] || viewHoje)($('#view'));
+}
+
+/* ---------- Hoje ---------- */
+function streakCard(kind, label){
+  const n = S.streaks[kind];
+  const dots = Array.from({length:7}, (_,i) => `<span class="dot ${i < Math.min(n,7) ? 'on' : ''}"></span>`).join('');
+  return `<div class="streak"><div class="num"><span class="flame">${icon('flame')}</span> ${n}</div>
+    <div class="lbl">${label}</div><div class="dots">${dots}</div>
+    <div class="lbl">recorde: ${S.streakBest[kind]}</div></div>`;
+}
+function viewHoje(el){
+  const d = day(), w = todayWorkout(), first = S.user.name.split(' ')[0];
+  const exTotal = w ? WORKOUTS[w].ex.length : 0;
+  const exDone = w ? WORKOUTS[w].ex.filter(id => d.exDone[id]).length : 0;
+  el.innerHTML = `
+  <h1>Olá, ${esc(first)}.</h1>
+  <div class="card"><div class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</div>
+    <button class="btn secondary small-btn" id="phrase" style="margin-top:12px">Outra frase</button></div>
+  <div class="streak-row">
+    ${streakCard('gym','Academia')}${streakCard('creatine','Creatina')}${streakCard('water','Água 3 L+')}
+  </div>
+  ${w ? `<section class="workout-hero">
+      <div class="tag">TREINO DE HOJE · 19:40</div><h2>${w}</h2>
+      <p style="margin:0;opacity:.85">${WORKOUTS[w].focus} · ${exTotal} exercícios · ~50 min</p>
+      <div class="progress"><i style="width:${exTotal ? exDone/exTotal*100 : 0}%"></i></div>
+      <p class="small" style="margin:0 0 14px">${d.workoutDone ? 'Treino finalizado. Chama acesa.' : exDone + ' de ' + exTotal + ' exercícios feitos'}</p>
+      <button class="btn" id="go-treino">${icon('dumbbell')} Abrir Modo Academia</button>
+    </section>`
+  : `<section class="workout-hero"><div class="tag">HOJE É DESCANSO</div><h2>Recuperar também é treinar</h2>
+      <p style="margin:0;opacity:.85">Descanso programado não quebra sua ofensiva de academia.</p></section>`}
+  <h2>Checks de hoje</h2>
+  <div class="card">
+    ${MEALS.map((m,i) => `<div class="check-row ${d.meals.includes(i)?'done':''}">
+      <button class="check-btn ${d.meals.includes(i)?'done':''}" data-meal="${i}" aria-label="Marcar refeição">${icon('check')}</button>
+      <div class="grow"><h3>${m[0]} · ${m[1]}</h3><span class="muted small">${m[3]}</span></div></div>`).join('')}
+    <div class="check-row ${d.creatine?'done':''}">
+      <button class="check-btn ${d.creatine?'done':''}" id="ck-creatine" aria-label="Marcar creatina">${icon('check')}</button>
+      <div class="grow"><h3>Creatina 5 g</h3><span class="muted small">Todo dia, inclusive descanso</span></div></div>
+    <div class="check-row">
+      <span class="check-btn ${d.water>=3?'done':''}" style="color:${d.water>=3?'#fff':'var(--accent)'}">${icon('drop')}</span>
+      <div class="grow"><h3>Água: ${d.water.toFixed(1).replace('.',',')} / 3,0 L</h3>
+      <div class="mini-bar"><i style="width:${Math.min(d.water/3*100,100)}%"></i></div></div>
+      <button class="btn secondary small-btn" id="water-add">+ 500 ml</button></div>
+  </div>
+  <h2>Lembretes da rotina</h2>
+  <div class="card">${REMINDERS.map(r => `<div class="reminder"><span class="time">${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
+  $('#phrase').onclick = () => { S.phraseIdx++; save(); render(); };
+  const go = $('#go-treino'); if (go) go.onclick = () => { S.tab = 'treino'; save(); render(); };
+  $$('[data-meal]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.meal;
+    d.meals = d.meals.includes(i) ? d.meals.filter(x => x !== i) : [...d.meals, i];
+    if (d.meals.length === MEALS.length) toast('Cardápio completo hoje. Insígnia a caminho.');
+    save(); render();
+  });
+  $('#ck-creatine').onclick = () => {
+    if (!d.creatine) {
+      d.creatine = true;
+      if (S.lastCreatineDay !== todayKey()) {
+        const y = new Date(Date.now() - 864e5).toISOString().slice(0,10);
+        S.streaks.creatine = S.lastCreatineDay === y ? S.streaks.creatine + 1 : 1;
+        S.lastCreatineDay = todayKey();
+        S.streakBest.creatine = Math.max(S.streakBest.creatine, S.streaks.creatine);
+        checkStreakBadges();
+      }
+      toast('Creatina registrada. Ofensiva em ' + S.streaks.creatine + '.');
+    } else d.creatine = false;
+    save(); render();
+  };
+  $('#water-add').onclick = () => {
+    d.water = Math.round((d.water + 0.5) * 10) / 10;
+    if (d.water >= 3 && S.lastWaterDay !== todayKey()) {
+      const y = new Date(Date.now() - 864e5).toISOString().slice(0,10);
+      S.streaks.water = S.lastWaterDay === y ? S.streaks.water + 1 : 1;
+      S.lastWaterDay = todayKey();
+      S.streakBest.water = Math.max(S.streakBest.water, S.streaks.water);
+      checkStreakBadges();
+      toast('Meta de água batida: 3 L+. Ofensiva em ' + S.streaks.water + '.');
+    }
+    save(); render();
+  };
+}
+
+/* ---------- Treino / Modo Academia ---------- */
+let workoutStart = null, timerInt = null, timerLeft = 0, timerTotal = 0;
+function fmtClock(s){ return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function startTimer(sec){
+  timerLeft = timerTotal = sec;
+  clearInterval(timerInt);
+  const paint = () => {
+    const c = $('#timer-clock'); if (!c) return clearInterval(timerInt);
+    c.textContent = fmtClock(Math.max(timerLeft,0));
+    c.classList.toggle('running', timerLeft > 0);
+    const bar = $('#timer-bar'); if (bar) bar.style.width = (timerTotal ? timerLeft/timerTotal*100 : 0) + '%';
+  };
+  paint();
+  timerInt = setInterval(() => {
+    timerLeft--; paint();
+    if (timerLeft <= 0) {
+      clearInterval(timerInt);
+      if (navigator.vibrate) navigator.vibrate([200,100,200]);
+      try { const ctx = new (window.AudioContext||window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(.25, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .7);
+        o.start(); o.stop(ctx.currentTime + .7); } catch {}
+      toast('Descanso acabou. Próxima série!');
+    }
+  }, 1000);
+}
+function viewTreino(el){
+  const d = day(), w = todayWorkout();
+  const weekHtml = `<div class="week-strip">${DAY_NAMES.map((n,i) => {
+    const dt = new Date(); dt.setDate(dt.getDate() - dt.getDay() + i);
+    const k = dt.toISOString().slice(0,10);
+    const done = S.days[k] && S.days[k].workoutDone;
+    return `<div class="day ${i===new Date().getDay()?'today':''} ${done?'done':''} ${WEEK[i]?'':'rest'}">
+      ${n}<span class="d">${dt.getDate()}</span>${WEEK[i] ? (done ? '✓' : '·') : 'descanso'}</div>`;
+  }).join('')}</div>`;
+  if (!w) {
+    el.innerHTML = `<h1>Treino</h1>${weekHtml}
+    <div class="card"><h3>Hoje é descanso programado</h3>
+    <p class="muted">Segunda e sábado são descanso. Sua ofensiva de academia conta só os dias programados, então ela continua viva.</p>
+    <p class="muted small">Semana: ter Upper A · qua Lower A · qui Upper B · sex Lower B · dom Ombros e braços.</p></div>`;
+    return;
+  }
+  const list = WORKOUTS[w].ex, doneCount = list.filter(id => d.exDone[id]).length;
+  el.innerHTML = `<h1>Modo Academia</h1>${weekHtml}
+  <section class="workout-hero"><div class="tag">${w.toUpperCase()} · 19:40</div>
+    <h2>${doneCount} de ${list.length} exercícios</h2>
+    <p style="margin:0;opacity:.85">${WORKOUTS[w].focus}</p>
+    <div class="progress"><i style="width:${doneCount/list.length*100}%"></i></div></section>
+  <div class="card timer">
+    <div class="muted small" style="font-weight:800;letter-spacing:.1em">DESCANSO ENTRE SÉRIES</div>
+    <div class="clock" id="timer-clock">0:00</div>
+    <div class="progress"><i id="timer-bar" style="width:0%"></i></div>
+    <div class="preset-row">
+      ${[60,90,120,180].map(s => `<button class="preset" data-timer="${s}">${fmtClock(s)}</button>`).join('')}
+      <button class="preset" id="timer-stop">Parar</button>
+    </div>
+    <p class="muted small" style="margin:0">Orientação: compostos 2–3 min · isoladores 60–90 s. Marcar exercício feito dispara o descanso dele.</p>
+  </div>
+  ${list.map((id,idx) => { const [name,muscle,rx,rest,tip] = EX[id];
+    const loads = d.loads[id] || [{},{},{}];
+    const pr = S.prs[id];
+    return `<article class="ex-card" id="ex-${id}">
+    <p class="muted small" style="margin:0 0 8px;font-weight:800;letter-spacing:.08em">EXERCÍCIO ${idx+1} DE ${list.length} · ${muscle.toUpperCase()}</p>
+    <img class="ex-gif" src="${(window.EXERCISE_GIFS||{})[id]||''}" alt="Execução animada: ${name}" loading="lazy">
+    <h2 style="margin:14px 0 2px">${name}</h2>
+    <p style="margin:0"><strong>${rx}</strong> <span class="muted">· descanso ${fmtClock(rest)}${pr ? ' · recorde ' + pr + ' kg' : ''}</span></p>
+    <p class="muted small">${tip}</p>
+    <div class="sets">${[0,1,2].map(si => `<div class="set-row"><span>Série ${si+1}</span>
+      <input inputmode="decimal" placeholder="kg" value="${loads[si]?.kg ?? ''}" data-load="${id}:${si}:kg" aria-label="Carga série ${si+1}">
+      <input inputmode="numeric" placeholder="reps" value="${loads[si]?.reps ?? ''}" data-load="${id}:${si}:reps" aria-label="Repetições série ${si+1}"></div>`).join('')}
+    </div>
+    <button class="btn ${d.exDone[id] ? 'secondary' : ''}" data-ex-done="${id}">
+      ${d.exDone[id] ? '✓ Feito — tocar para desmarcar' : 'Marcar como feito'}</button>
+  </article>`; }).join('')}
+  <button class="btn" id="finish" ${doneCount ? '' : 'disabled style="opacity:.45"'}>${icon('spark')} Finalizar treino</button>
+  <p class="muted small" style="text-align:center">Ao finalizar: celebração, foto do momento e card para compartilhar.</p>`;
+  $$('[data-timer]').forEach(b => b.onclick = () => startTimer(+b.dataset.timer));
+  $('#timer-stop').onclick = () => { clearInterval(timerInt); timerLeft = 0; const c = $('#timer-clock'); if (c) { c.textContent = '0:00'; c.classList.remove('running'); } };
+  $$('[data-load]').forEach(inp => inp.onchange = () => {
+    const [id, si, field] = inp.dataset.load.split(':');
+    d.loads[id] ||= [{},{},{}];
+    d.loads[id][+si][field] = inp.value;
+    if (field === 'kg') {
+      const kg = parseFloat(String(inp.value).replace(',', '.'));
+      if (kg > 0 && (!S.prs[id] || kg > S.prs[id])) {
+        const had = !!S.prs[id];
+        S.prs[id] = kg;
+        if (had) { S.prCount++; unlock('pr-first'); if (S.prCount >= 5) unlock('pr-5');
+          toast('Novo recorde em ' + EX[id][0] + ': ' + kg + ' kg!'); }
+      }
+    }
+    save();
+  });
+  $$('[data-ex-done]').forEach(b => b.onclick = () => {
+    const id = b.dataset.exDone;
+    if (!workoutStart) workoutStart = Date.now();
+    d.exDone[id] = !d.exDone[id];
+    save(); render();
+    if (d.exDone[id]) { startTimer(EX[id][3]); const card = $('#ex-' + id); if (card) card.scrollIntoView?.({behavior:'smooth', block:'center'}); }
+  });
+  const fin = $('#finish');
+  if (fin) fin.onclick = () => finishWorkout(w);
+}
+
+/* ---------- Finalizar treino -> foto -> card (estilo Strava) ---------- */
+function finishWorkout(w){
+  const d = day();
+  const minutes = workoutStart ? Math.max(1, Math.round((Date.now() - workoutStart) / 60000)) : 50;
+  if (!d.workoutDone) {
+    d.workoutDone = true; S.workoutsTotal++;
+    if (S.lastGymDay !== todayKey()) { S.streaks.gym++; S.lastGymDay = todayKey();
+      S.streakBest.gym = Math.max(S.streakBest.gym, S.streaks.gym); }
+    unlock('first-workout'); checkStreakBadges(); save();
+  }
+  const colors = S.theme === 'nutri' ? ['#f7c8d3','#e2607f','#fff','#33262a'] : ['#d9f24f','#ffffff','#3a3f3c','#16a34a'];
+  const confetti = Array.from({length:70}, (_,i) =>
+    `<span class="confetti" style="left:${Math.random()*100}%;background:${colors[i%4]};
+     animation-duration:${2.2+Math.random()*2.2}s;animation-delay:${Math.random()*.7}s"></span>`).join('');
+  document.body.insertAdjacentHTML('beforeend', `
+  <div class="celebrate" id="celebrate">${confetti}
+    <div class="big-check">${icon('check')}</div>
+    <h1>Mais um treino<br>finalizado!</h1>
+    <p style="opacity:.88;max-width:340px">${w} · ~${minutes} min · ofensiva de academia em ${S.streaks.gym} ${S.streaks.gym===1?'dia':'dias'} programados.</p>
+    <button class="btn" id="celebrate-photo" style="max-width:360px">${icon('camera')} Registrar o momento com foto</button>
+    <button class="btn ghost" id="celebrate-skip" style="max-width:360px;margin-top:10px;color:inherit">Agora não</button>
+  </div>`);
+  if (navigator.vibrate) navigator.vibrate([120,60,180]);
+  $('#celebrate-skip').onclick = () => { $('#celebrate').remove(); S.tab = 'hoje'; save(); render(); };
+  $('#celebrate-photo').onclick = () => { $('#celebrate').remove(); photoFlow(w, minutes); };
+}
+function photoFlow(w, minutes){
+  const el = $('#view');
+  el.innerHTML = `<h1>Registre o momento</h1>
+  <p class="muted">Tire uma foto ou escolha da galeria. A gente monta o card do treino para baixar ou compartilhar, estilo Strava.</p>
+  <div class="photo-drop">
+    <div style="color:var(--accent)"><span style="display:inline-block;width:44px;height:44px">${icon('camera')}</span></div>
+    <p><strong>${w}</strong> · ~${minutes} min · ofensiva ${S.streaks.gym}</p>
+    <label class="btn" for="photo-input">${icon('camera')} Abrir câmera / galeria</label>
+    <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
+    <button class="btn secondary" id="photo-none" style="margin-top:10px">Gerar card sem foto</button>
+  </div>
+  <div id="share-area"></div>`;
+  const make = img => buildShareCard(w, minutes, img);
+  $('#photo-input').onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const img = new Image();
+    img.onload = () => { S.photos++; unlock('photo-first'); save(); make(img); };
+    img.src = URL.createObjectURL(file);
+  };
+  $('#photo-none').onclick = () => make(null);
+}
+function buildShareCard(w, minutes, img){
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  const x = c.getContext('2d');
+  const nutri = S.theme === 'nutri';
+  const accent = nutri ? '#e2607f' : '#d9f24f';
+  const dark = nutri ? '#33262a' : '#0b0d0c';
+  if (img) {
+    const scale = Math.max(1080/img.width, 1350/img.height);
+    x.drawImage(img, (1080 - img.width*scale)/2, (1350 - img.height*scale)/2, img.width*scale, img.height*scale);
+    const g = x.createLinearGradient(0, 620, 0, 1350);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.88)');
+    x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  } else {
+    x.fillStyle = nutri ? '#fdf1f3' : '#0b0d0c'; x.fillRect(0,0,1080,1350);
+    x.fillStyle = accent; x.beginPath(); x.arc(880, 240, 300, 0, 7); x.fill();
+    x.fillStyle = nutri ? 'rgba(226,96,127,.25)' : 'rgba(217,242,79,.18)';
+    x.beginPath(); x.arc(140, 1080, 260, 0, 7); x.fill();
+  }
+  const ink = img || !nutri ? '#ffffff' : dark;
+  x.fillStyle = accent;
+  x.beginPath(); x.roundRect(64, 64, 430, 64, 32); x.fill();
+  x.fillStyle = nutri && !img ? '#ffffff' : '#11150f';
+  x.font = '800 30px -apple-system, sans-serif'; x.fillText('PORTAL DOS DEUSES', 96, 106);
+  x.fillStyle = ink; x.font = '900 96px -apple-system, sans-serif';
+  x.fillText('Treino', 64, 1010); x.fillText('finalizado!', 64, 1112);
+  x.font = '700 44px -apple-system, sans-serif'; x.fillStyle = accent;
+  x.fillText(w + ' · ' + minutes + ' min', 64, 1184);
+  x.font = '600 38px -apple-system, sans-serif'; x.fillStyle = ink;
+  x.fillText('Ofensiva: ' + S.streaks.gym + ' treinos seguidos · ' +
+    new Date().toLocaleDateString('pt-BR'), 64, 1246);
+  const url = c.toDataURL('image/png');
+  $('#share-area').innerHTML = `
+    <img class="share-preview" src="${url}" alt="Card do treino finalizado">
+    <button class="btn" id="share-btn">${icon('share')} Compartilhar card</button>
+    <a class="btn secondary" id="download-btn" href="${url}" download="treino-finalizado.png" style="margin-top:10px;text-decoration:none">${icon('download')} Baixar imagem</a>
+    <button class="btn ghost" id="share-done" style="margin-top:10px">Voltar para Hoje</button>`;
+  $('#share-area').scrollIntoView?.({behavior:'smooth'});
+  $('#share-btn').onclick = async () => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], 'treino-finalizado.png', {type:'image/png'});
+      if (navigator.canShare && navigator.canShare({files:[file]}))
+        await navigator.share({files:[file], title:'Treino finalizado', text:'Mais um treino finalizado no Portal dos Deuses.'});
+      else toast('Compartilhamento direto não disponível aqui. Baixe a imagem.');
+    } catch {}
+  };
+  $('#share-done').onclick = () => { S.tab = 'hoje'; save(); render(); };
+}
+
+/* ---------- Dieta ---------- */
+function viewDieta(el){
+  const d = day();
+  el.innerHTML = `<h1>Dieta do dia</h1>
+  <div class="stat-grid">
+    <div class="stat"><div class="v">2.850</div><div class="l">kcal alvo / dia</div></div>
+    <div class="stat"><div class="v">~150 g</div><div class="l">proteína / dia</div></div>
+    <div class="stat"><div class="v">3,0 L</div><div class="l">água / dia</div></div>
+    <div class="stat"><div class="v">R$ 350</div><div class="l">ticket / mês</div></div>
+  </div>
+  <h2>Cardápio</h2>
+  <div class="card">${MEALS.map((m,i) => `<div class="meal">
+    <h3>${m[0]} · ${m[1]} ${d.meals.includes(i) ? '· ✓ feito' : ''}</h3>
+    <p style="margin:2px 0">${m[2]}</p><span class="muted small">${m[3]}</span></div>`).join('')}
+    <p class="muted small">Base limpa: arroz, feijão, frango, ovos, macarrão, beterraba, banana, leite e pão. Sem álcool; 2 dias do lixo por mês.</p></div>
+  <h2>Lista de compras do ticket</h2>
+  <div class="card">
+    ${SHOPPING.map((item,i) => `<div class="check-row ${S.shopping[i]?'done':''}">
+      <button class="check-btn ${S.shopping[i]?'done':''}" data-shop="${i}" aria-label="Marcar item">${icon('check')}</button>
+      <div class="grow">${item}</div></div>`).join('')}
+    <button class="btn secondary" id="shop-reset" style="margin-top:12px">Desmarcar tudo</button>
+  </div>`;
+  $$('[data-shop]').forEach(b => b.onclick = () => { const i = b.dataset.shop; S.shopping[i] = !S.shopping[i]; save(); render(); });
+  $('#shop-reset').onclick = () => { S.shopping = {}; save(); render(); };
+}
+
+/* ---------- Progresso / insígnias ---------- */
+function viewProgresso(el){
+  const unlocked = BADGES.filter(b => S.badges[b[0]]).length;
+  const last = S.weightLog[S.weightLog.length - 1];
+  const current = last ? last.kg : S.startWeight;
+  const pts = S.weightLog.length > 1 ? S.weightLog : [{kg:S.startWeight},{kg:current}];
+  const min = Math.min(...pts.map(p => p.kg)) - 1, max = Math.max(...pts.map(p => p.kg), S.goalWeight) + .5;
+  const poly = pts.map((p,i) => `${40 + i*(420/Math.max(pts.length-1,1))},${170 - (p.kg-min)/(max-min)*140}`).join(' ');
+  el.innerHTML = `<h1>Insígnias e progresso</h1>
+  <div class="streak-row">${streakCard('gym','Academia')}${streakCard('creatine','Creatina')}${streakCard('water','Água 3 L+')}</div>
+  <div class="card">
+    <h3>Peso: ${String(current).replace('.',',')} kg → meta ${S.goalWeight} kg</h3>
+    <svg class="chart" viewBox="0 0 500 200" role="img" aria-label="Gráfico de peso">
+      <polyline points="${poly}" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      ${pts.map((p,i) => `<circle cx="${40 + i*(420/Math.max(pts.length-1,1))}" cy="${170 - (p.kg-min)/(max-min)*140}" r="7" fill="var(--accent)"/>`).join('')}
+    </svg>
+    <form id="weight-form" style="display:flex;gap:8px">
+      <input id="weight-input" inputmode="decimal" placeholder="Peso de hoje (kg)" style="flex:1;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">
+      <button class="btn small-btn" type="submit">Registrar</button></form>
+    <p class="muted small">Treinos finalizados: ${S.workoutsTotal} · recordes de carga: ${S.prCount} · fotos registradas: ${S.photos}</p>
+  </div>
+  <h2>${unlocked} de ${BADGES.length} insígnias</h2>
+  <div class="badge-grid">${BADGES.map(([id,name,desc,ic]) => `
+    <div class="badge ${S.badges[id] ? 'unlocked' : 'locked'}">
+      <div class="medal">${icon(ic)}</div><div class="b-name">${name}</div>
+      <div class="b-desc">${S.badges[id] ? 'Desbloqueada' : desc}</div></div>`).join('')}
+  </div>
+  <p class="muted small">Insígnia desbloqueada nunca se perde, mesmo se a ofensiva quebrar.</p>`;
+  $('#weight-form').onsubmit = e => {
+    e.preventDefault();
+    const kg = parseFloat($('#weight-input').value.replace(',', '.'));
+    if (!(kg > 30 && kg < 300)) return toast('Informe um peso válido.');
+    S.weightLog.push({date: todayKey(), kg});
+    if (kg >= S.startWeight + 1) unlock('weight-1');
+    if (kg >= S.startWeight + 4) unlock('weight-4');
+    if (kg >= S.goalWeight) unlock('weight-goal');
+    save(); render(); toast('Peso registrado: ' + kg + ' kg.');
+  };
+}
+
+/* ---------- Mente ---------- */
+function viewMente(el){
+  const d = day();
+  el.innerHTML = `<h1>Mente</h1>
+  <p class="muted">Apoio emocional da jornada: motivação, ansiedade, autoestima e disciplina sem culpa. Não substitui acompanhamento profissional.</p>
+  <div class="card"><h3>Como você está hoje?</h3>
+    <div class="chips">${['Muito mal','Mal','Neutro','Bem','Ótimo'].map((m,i) =>
+      `<button class="chip" data-mood="${i+1}" style="${d.mood===i+1?'outline:2px solid var(--accent)':''}">${m}</button>`).join('')}</div>
+    <p class="muted small">Check-ins registrados: ${S.mindCheckins}</p></div>
+  <div class="card" style="text-align:center"><h3>Respiração guiada 4 · 4 · 6</h3>
+    <div class="breath" id="breath">Respire</div>
+    <button class="btn secondary" id="breath-btn">Começar</button></div>
+  <div class="card"><h3>Frase para hoje</h3><p class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</p></div>
+  <div class="card"><h3>Se precisar de ajuda agora</h3>
+    <p class="muted">CVV 188 (24h, gratuito) · SAMU 192 · Emergência 190.</p></div>`;
+  $$('[data-mood]').forEach(b => b.onclick = () => {
+    if (!d.mood) { S.mindCheckins++; if (S.mindCheckins >= 7) unlock('mind-7'); }
+    d.mood = +b.dataset.mood; save(); render();
+    toast('Check-in registrado. Um dia de cada vez.');
+  });
+  let breathing = false;
+  $('#breath-btn').onclick = () => {
+    if (breathing) return; breathing = true;
+    const b = $('#breath'); let cycle = 0;
+    const step = () => {
+      if (cycle >= 4 || !document.body.contains(b)) { breathing = false; if (b) b.textContent = 'Respire'; return; }
+      b.textContent = 'Inspire 4s'; b.classList.add('in');
+      setTimeout(() => { b.textContent = 'Segure 4s';
+        setTimeout(() => { b.textContent = 'Solte 6s'; b.classList.remove('in');
+          setTimeout(() => { cycle++; step(); }, 6000); }, 4000); }, 4000);
+    };
+    step();
+  };
+}
+
+/* ---------- Painéis profissionais ---------- */
+function viewPainel(el){
+  const nutri = S.user.profile === 'nutricionista';
+  const people = nutri ? DEMO_PATIENTS : DEMO_STUDENTS;
+  el.innerHTML = `<h1>${nutri ? 'Painel da nutricionista' : 'Painel do personal'}</h1>
+  <p class="muted">${nutri
+    ? 'Pacientes, plano alimentar, peso, fotos e adesão em um só lugar.'
+    : 'Alunos, treino da semana, cargas, recordes e frequência em um só lugar.'}
+    Abaixo, dados fictícios de demonstração.</p>
+  <div class="stat-grid">
+    <div class="stat"><div class="v">${people.length}</div><div class="l">${nutri ? 'pacientes demo' : 'alunos demo'}</div></div>
+    <div class="stat"><div class="v">150</div><div class="l">vagas da primeira leva</div></div>
+    <div class="stat"><div class="v">${nutri ? Math.round(people.reduce((a,p)=>a+p.adherence,0)/people.length) + '%' : '14'}</div>
+      <div class="l">${nutri ? 'adesão média' : 'treinos na semana'}</div></div>
+    <div class="stat"><div class="v">${Math.max(...people.map(p=>p.streak))}</div><div class="l">maior ofensiva ativa</div></div>
+  </div>
+  <h2>${nutri ? 'Pacientes' : 'Alunos'}</h2>
+  <div class="card">${people.map(p => `
+    <div class="person-row"><span class="avatar">${p.name.split(' ').map(x=>x[0]).slice(0,2).join('')}</span>
+      <div class="grow"><h3>${p.name}</h3>
+      <span class="muted small">${p.goal} · ${nutri ? p.weight : p.freq + ' · recorde ' + p.pr} · ofensiva ${p.streak}</span>
+      ${nutri ? `<div class="mini-bar"><i style="width:${p.adherence}%"></i></div>
+      <span class="muted small">Adesão ${p.adherence}%</span>` : ''}
+      <div class="muted small">${p.note}</div></div></div>`).join('')}
+  </div>
+  <h2>${nutri ? 'Plano alimentar padrão' : 'Treino da semana padrão'}</h2>
+  <div class="card">
+    ${nutri
+      ? MEALS.map(m => `<div class="meal"><h3>${m[0]} · ${m[1]}</h3><p style="margin:2px 0">${m[2]}</p><span class="muted small">${m[3]}</span></div>`).join('')
+      : Object.entries(WORKOUTS).map(([name,w]) => `<div class="meal"><h3>${name}</h3>
+          <p style="margin:2px 0">${w.focus}</p><span class="muted small">${w.ex.map(id=>EX[id][0]).join(' · ')}</span></div>`).join('')}
+    <div class="field" style="margin-top:16px"><label for="plan-note">Anotações do profissional (salva neste aparelho)</label>
+    <textarea id="plan-note" rows="3" placeholder="Ajustes, observações, próximos passos...">${esc(nutri ? S.planNutri : S.planPersonal)}</textarea></div>
+    <button class="btn" id="plan-save">Salvar anotações</button>
+  </div>
+  <div class="card"><h3>Próxima etapa: banco de dados</h3>
+    <p class="muted">Hoje o sistema roda com dados locais de demonstração. Com o Supabase, cada ${nutri ? 'paciente' : 'aluno'} real entra por convite, você acompanha os registros dele em tempo real e ele vê só o próprio portal.</p></div>`;
+  $('#plan-save').onclick = () => {
+    if (nutri) S.planNutri = $('#plan-note').value; else S.planPersonal = $('#plan-note').value;
+    save(); toast('Anotações salvas neste aparelho.');
+  };
+}
+
+/* Links de demonstração: ?demo=paciente|nutricionista|personal&tab=hoje|treino|dieta|progresso|mente|painel&theme=nutri|personal */
+(function demoLink(){
+  const q = new URLSearchParams(location.search);
+  const demo = q.get('demo');
+  if (demo && ['paciente','nutricionista','personal'].includes(demo)) {
+    S.user = { name:'Alexsander Demo', email:'demo@portal.local', profile:demo };
+    S.theme = q.get('theme') || (demo === 'nutricionista' ? 'nutri' : 'personal');
+    S.tab = q.get('tab') || (demo === 'paciente' ? 'hoje' : 'painel');
+    save();
+  }
+})();
+render();

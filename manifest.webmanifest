@@ -1,0 +1,14 @@
+{
+  "name": "Portal da Saúde dos Deuses",
+  "short_name": "Portal Deuses",
+  "description": "Treino, dieta, ofensivas e insígnias. Frentes de nutricionista e personal trainer.",
+  "lang": "pt-BR",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0a0b0b",
+  "theme_color": "#0a0b0b",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
