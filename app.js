@@ -768,7 +768,7 @@ function nutriPlan(){
 }
 function mealTotalsLine(items){
   const t = sumNutrients(items);
-  return `${fmt0(t.kcal)} kcal · P ${fmt1(t.prot)} g · C ${fmt1(t.carb)} g · G ${fmt1(t.fat)} g · fibra ${fmt1(t.fiber)} g`;
+  return `${fmt0(t.kcal)}&nbsp;kcal · P&nbsp;${fmt1(t.prot)}&nbsp;g · C&nbsp;${fmt1(t.carb)}&nbsp;g · G&nbsp;${fmt1(t.fat)}&nbsp;g · fibra&nbsp;${fmt1(t.fiber)}&nbsp;g`;
 }
 function dayTotals(){
   return sumNutrients(nutriPlan().meals.flatMap(m => m.items));
@@ -781,17 +781,17 @@ function viewDieta(el){
   el.innerHTML = `<h1>Dieta do dia</h1>
   <div class="stat-grid">
     <div class="stat"><div class="v">${fmt0(tot.kcal)}</div><div class="l">kcal do plano / dia</div></div>
-    <div class="stat"><div class="v">${fmt1(tot.prot)} g</div><div class="l">proteína / dia</div></div>
+    <div class="stat"><div class="v">${fmt1(tot.prot)}&nbsp;g</div><div class="l">proteína / dia</div></div>
     <div class="stat"><div class="v">3,0 L</div><div class="l">água / dia</div></div>
     <div class="stat"><div class="v">R$ 350</div><div class="l">ticket / mês</div></div>
   </div>
   <h2>Plano da nutricionista</h2>
   <div class="card">${plan.meals.map((m,i) => `<div class="meal">
     <h3>${m.time} · ${esc(m.name)} ${d.meals.includes(i) ? '· ✓ feito' : ''}</h3>
-    ${m.items.map(it => `<div class="food-line"><span>${esc(it.food)}</span><strong>${it.grams} g</strong></div>`).join('')}
+    ${m.items.map(it => `<div class="food-line"><span>${esc(it.food)}</span><strong class="food-qty">${it.grams}&nbsp;g</strong></div>`).join('')}
     <span class="muted small">${mealTotalsLine(m.items)}</span>
     ${(m.subs || []).length ? `<div class="subs"><span class="subs-tag">Troca possível</span>
-      ${m.subs.map(sb => `<div class="food-line sub"><span>${esc(sb.food)}${sb.replaces ? ' <span class="muted">(no lugar de ' + esc(sb.replaces) + ')</span>' : ''}</span><strong>${sb.grams} g</strong></div>`).join('')}
+      ${m.subs.map(sb => `<div class="food-line sub"><span>${esc(sb.food)}${sb.replaces ? ' <span class="muted">(no lugar de ' + esc(sb.replaces) + ')</span>' : ''}</span><strong class="food-qty">${sb.grams}&nbsp;g</strong></div>`).join('')}
     </div>` : ''}
   </div>`).join('')}
     <p class="muted small">Valores nutricionais de referência (base brasileira tipo TACO/IBGE). Sem álcool; 2 dias do lixo por mês.</p></div>
@@ -1063,7 +1063,7 @@ function nutriFoodBankHtml(){
     <div class="food-results">
       ${results.length ? results.map(f => `<button type="button" class="food-result ${selectedFood === f[0] ? 'on' : ''}" data-food="${esc(f[0])}">
         <span>${esc(f[0])}<small>${esc(f[1])}</small></span>
-        <strong>${fmt0(f[2])} kcal<small>P ${fmt1(f[3])} g /100 g</small></strong>
+        <strong>${fmt0(f[2])}&nbsp;kcal<small>P&nbsp;${fmt1(f[3])}&nbsp;g&nbsp;/100&nbsp;g</small></strong>
       </button>`).join('') : '<p class="muted small">Nenhum alimento encontrado. Tente outro nome.</p>'}
     </div>
     ${selectedFood && foodByName(selectedFood) ? `
@@ -1085,19 +1085,19 @@ function nutriFoodBankHtml(){
     </div>` : '<p class="muted small">Toque em um alimento para ver macros e micronutrientes e adicionar ao plano.</p>'}
   </div>
   <h2>Plano do paciente · ${fmt0(tot.kcal)} kcal/dia</h2>
-  <p class="muted small">Proteína ${fmt1(tot.prot)} g · carboidrato ${fmt1(tot.carb)} g · gordura ${fmt1(tot.fat)} g · fibra ${fmt1(tot.fiber)} g. O paciente vê este plano, com as trocas, na aba Dieta.</p>
+  <p class="muted small">Proteína&nbsp;${fmt1(tot.prot)}&nbsp;g · carboidrato&nbsp;${fmt1(tot.carb)}&nbsp;g · gordura&nbsp;${fmt1(tot.fat)}&nbsp;g · fibra&nbsp;${fmt1(tot.fiber)}&nbsp;g. O paciente vê este plano, com as trocas, na aba Dieta.</p>
   ${plan.meals.map((m,mi) => `<div class="card meal-edit">
     <h3>${m.time} · ${esc(m.name)}</h3>
     <span class="muted small">${mealTotalsLine(m.items)}</span>
     ${m.items.map((it,ii) => `<div class="food-line">
       <span>${esc(it.food)}</span>
-      <span class="food-line-actions"><strong>${it.grams} g</strong>
+      <span class="food-line-actions"><strong class="food-qty">${it.grams}&nbsp;g</strong>
       <button type="button" class="mini-x" data-remove-item="${mi}:${ii}" aria-label="Remover ${esc(it.food)}">×</button></span>
     </div>`).join('') || '<p class="muted small">Sem itens ainda.</p>'}
     ${(m.subs || []).length ? `<div class="subs"><span class="subs-tag">Substituições</span>
       ${m.subs.map((sb,si) => `<div class="food-line sub">
         <span>${esc(sb.food)}${sb.replaces ? ' <span class="muted">(no lugar de ' + esc(sb.replaces) + ')</span>' : ''}</span>
-        <span class="food-line-actions"><strong>${sb.grams} g</strong>
+        <span class="food-line-actions"><strong class="food-qty">${sb.grams}&nbsp;g</strong>
         <button type="button" class="mini-x" data-remove-sub="${mi}:${si}" aria-label="Remover substituição ${esc(sb.food)}">×</button></span>
       </div>`).join('')}</div>` : ''}
   </div>`).join('')}`;

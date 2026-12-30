@@ -14,14 +14,14 @@
 <meta name="apple-mobile-web-app-title" content="FitClub">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body data-theme="personal">
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="assets/gifs.js?v=11"></script>
-<script src="assets/foods.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="assets/gifs.js?v=12"></script>
+<script src="assets/foods.js?v=12"></script>
+<script src="app.js?v=12"></script>
 <script>
 if ('serviceWorker' in navigator) {
   // Nova versão assume na hora: recarrega uma única vez quando o
@@ -29,9 +29,9 @@ if ('serviceWorker' in navigator) {
   let recarregou = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (recarregou) return;
-    if (sessionStorage.getItem('fitclub-sw-reload') === '11') return;
+    if (sessionStorage.getItem('fitclub-sw-reload') === '12') return;
     recarregou = true;
-    sessionStorage.setItem('fitclub-sw-reload', '11');
+    sessionStorage.setItem('fitclub-sw-reload', '12');
     location.reload();
   });
   window.addEventListener('load', () => {
