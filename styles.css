@@ -254,3 +254,67 @@ body[data-theme="nutri"] .bottom-nav button.nav-center svg{background:#f3b7c6;co
 .check-btn.done{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .badge.unlocked .medal{background:var(--accent);color:var(--accent-ink)}
 .demo-bar{background:transparent}
+
+/* ===== Login por código, selo de conquista e banco de alimentos ===== */
+.login-screen{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;
+  padding:20px 16px calc(28px + env(safe-area-inset-bottom));overflow:hidden;background:#0a0b0b}
+.login-bg{position:absolute;inset:0}
+.login-bg svg{width:100%;height:100%;display:block}
+.login-card{position:relative;z-index:2;width:min(430px,100%);color:#fff;animation:rise .55s ease both}
+.login-logo{font-size:30px;letter-spacing:.06em;margin-bottom:22px;color:#fff}
+.login-card .field label{color:rgba(255,255,255,.72)}
+.login-card .field input{background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.28);
+  color:#fff;backdrop-filter:blur(10px)}
+.login-card .field input::placeholder{color:rgba(255,255,255,.45)}
+.login-card .field input:focus{border-color:#d9f24f}
+.code-input{font-size:24px!important;font-weight:800;letter-spacing:.14em;text-align:center;text-transform:uppercase;padding:16px 12px!important}
+.login-card .btn{background:#d9f24f;color:#10130a;margin-top:6px}
+.login-card .btn.secondary{background:rgba(255,255,255,.14);color:#fff;margin-bottom:10px}
+.login-link{display:block;margin:16px auto 0;background:none;color:rgba(255,255,255,.82);
+  font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:4px;padding:8px}
+.login-hint{color:rgba(255,255,255,.85);line-height:1.5;margin:0 0 14px}
+.login-error{color:#ffb4c0;font-weight:700;font-size:14px;min-height:20px;margin:8px 2px}
+.access-code{font-size:32px;font-weight:900;letter-spacing:.10em;text-align:center;color:#d9f24f;
+  border:1.5px dashed rgba(217,242,79,.65);border-radius:20px;padding:20px 8px;margin:0 0 16px;
+  background:rgba(217,242,79,.08);user-select:all}
+.login-card .chip{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.22)}
+.login-card .chip.chip-on{background:#d9f24f;color:#10130a;border-color:#d9f24f}
+.hoje-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:18px}
+.hoje-head h1{margin:0}
+.badge-seal{display:flex;align-items:center;gap:10px;text-align:left;flex:0 1 auto;max-width:56%;
+  background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:9px 12px 9px 9px;
+  color:var(--ink);box-shadow:var(--shadow);animation:sealIn .7s cubic-bezier(.2,1.5,.35,1) both}
+.badge-seal:active{transform:scale(.97)}
+.seal-medal{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink);animation:sealGlow 2.6s ease-in-out infinite}
+.seal-medal svg{width:24px;height:24px}
+.badge-seal.next .seal-medal{background:var(--surface-2);color:var(--muted);animation:none}
+.seal-text{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.seal-text small{font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.seal-text strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes sealIn{from{opacity:0;transform:translateY(-12px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes sealGlow{0%,100%{box-shadow:0 0 0 0 var(--accent-soft)}50%{box-shadow:0 0 0 9px var(--accent-soft)}}
+.routine-details summary{font-weight:800;cursor:pointer;padding:2px 0}
+.food-results{display:grid;gap:8px;max-height:340px;overflow:auto;margin:6px 0}
+.food-result{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;
+  background:var(--surface-2);border:1.5px solid transparent;border-radius:16px;padding:11px 13px;color:var(--ink)}
+.food-result.on{border-color:var(--accent)}
+.food-result span{display:flex;flex-direction:column;font-weight:700}
+.food-result small{color:var(--muted);font-weight:600;font-size:11.5px}
+.food-result strong{text-align:right;display:flex;flex-direction:column;white-space:nowrap}
+.food-detail{border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.nutri-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.nutri-cell{background:var(--surface-2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+.nutri-cell span{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.nutri-cell strong{font-size:16px}
+.food-add-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.food-actions{display:grid;gap:9px;margin-top:8px}
+.food-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.food-line:last-child{border-bottom:0}
+.food-line-actions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.mini-x{width:28px;height:28px;border-radius:50%;background:var(--surface-2);color:var(--muted);
+  font-size:17px;font-weight:800;line-height:1;display:grid;place-items:center}
+.subs{margin-top:10px;background:var(--accent-soft);border-radius:16px;padding:10px 12px}
+.subs-tag{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.food-line.sub{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+@media (prefers-reduced-motion:reduce){.badge-seal,.seal-medal{animation:none}}

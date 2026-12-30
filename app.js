@@ -127,7 +127,8 @@ const DEFAULT_STATE = {
   lastGymDay:null, lastCreatineDay:null, lastWaterDay:null,
   badges:{}, prs:{}, prCount:0, workoutsTotal:0,
   shopping:{}, planNutri:'', planPersonal:'', weightLog:[], photos:0, mindCheckins:0,
-  phraseIdx:0, startWeight:71, goalWeight:79
+  phraseIdx:0, startWeight:71, goalWeight:79,
+  accounts:{}, nutriPlan:null, nutriPatient:0
 };
 let S;
 try { S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse((localStorage.getItem('fitclub') || localStorage.getItem('portal-deuses')) || '{}')); }
@@ -159,43 +160,158 @@ function checkStreakBadges(){
   if (S.streaks.water >= 30) unlock('water-30');
 }
 
-/* ---------- Cadastro / entrada ---------- */
-let selectedProfile = 'paciente';
+/* ---------- Acesso por código (ID de 12 caracteres) ----------
+   Demonstração: códigos e cadastros ficam no localStorage deste aparelho.
+   Produção (Supabase): o código vira convite/ID público e a autenticação
+   real fica no Auth + RLS — código sozinho NÃO é autenticação segura
+   para dados de saúde. */
+const DEMO_CODES = {
+  'NUTR-DEM0-2026': { name:'Nutricionista Demo', email:'nutri@demo.fitclub', profile:'nutricionista' },
+  'PERS-DEM0-2026': { name:'Personal Demo', email:'personal@demo.fitclub', profile:'personal' },
+  'ALUN-DEM0-2026': { name:'Aluno Demo', email:'aluno@demo.fitclub', profile:'paciente' }
+};
+const normalizeCode = v => {
+  const raw = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return raw.length === 12 ? raw.slice(0,4) + '-' + raw.slice(4,8) + '-' + raw.slice(8) : raw;
+};
+function generateCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O e 1/I, para não confundir
+  let code;
+  do {
+    const buf = new Uint32Array(12);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(buf)
+      : buf.forEach((_,i) => buf[i] = Math.floor(Math.random() * 4294967296));
+    code = normalizeCode([...buf].map(n => chars[n % chars.length]).join(''));
+  } while (DEMO_CODES[code] || (S.accounts && S.accounts[code]));
+  return code;
+}
+function enterWithCode(code){
+  const acc = DEMO_CODES[code] || (S.accounts || {})[code];
+  if (!acc) return false;
+  S.user = { name: acc.name, email: acc.email, profile: acc.profile, code };
+  S.theme = acc.profile === 'nutricionista' ? 'nutri' : 'personal';
+  S.tab = acc.profile === 'paciente' ? 'hoje' : 'painel';
+  save(); render();
+  toast('Bem-vindo ao FitClub, ' + acc.name.split(' ')[0] + '!');
+  return true;
+}
+let loginMode = 'code'; // 'code' | 'signup' | 'created'
+let createdCode = '';
+let signupProfile = 'paciente';
+function loginBg(){
+  return `<div class="login-bg" aria-hidden="true">
+    <svg viewBox="0 0 520 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="lg1" cx="78%" cy="12%" r="55%">
+          <stop offset="0%" stop-color="#d9f24f" stop-opacity=".85"/>
+          <stop offset="100%" stop-color="#d9f24f" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lg2" cx="8%" cy="82%" r="60%">
+          <stop offset="0%" stop-color="#f3b7c6" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#f3b7c6" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="520" height="900" fill="#0a0b0b"/>
+      <rect width="520" height="900" fill="url(#lg1)"/>
+      <rect width="520" height="900" fill="url(#lg2)"/>
+      <g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.6">
+        <circle cx="430" cy="150" r="92"/><circle cx="430" cy="150" r="132"/><circle cx="430" cy="150" r="172"/>
+      </g>
+      <g fill="#ffffff" fill-opacity=".10">
+        ${Array.from({length:60},(_,i)=>`<circle cx="${20+(i%10)*52}" cy="${560+Math.floor(i/10)*46}" r="2.4"/>`).join('')}
+      </g>
+      <path d="M0 700 C120 640 210 760 330 700 C420 655 480 690 520 665 L520 900 L0 900 Z" fill="#10130a" fill-opacity=".72"/>
+      <path d="M0 760 C130 705 240 810 360 755 C440 720 490 745 520 730 L520 900 L0 900 Z" fill="#050606" fill-opacity=".85"/>
+      <g transform="translate(356 96)" stroke="#10130a" stroke-width="13" stroke-linecap="round">
+        <path d="M-58 54 V118 M-92 72 V100 M58 54 V118 M92 72 V100 M-58 86 H58"/>
+      </g>
+      <g transform="translate(88 612)" fill="none" stroke="#d9f24f" stroke-opacity=".8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 66 C6 30 34 8 74 4 C78 44 56 74 22 74"/>
+        <path d="M6 66 C18 44 36 30 56 22"/>
+      </g>
+    </svg>
+  </div>`;
+}
 function renderLanding(){
-  document.body.dataset.theme = selectedProfile === 'nutricionista' ? 'nutri' : 'personal';
-  $('#app').innerHTML = `
-  <div class="demo-bar">Versão de demonstração · sem banco de dados ainda · dados salvos só neste aparelho</div>
-  <section class="hero">
-    <div class="logo"><span class="logo-mark">${icon('bolt')}</span> FITCLUB</div>
-    <h1>Treino, dieta e constância em um só lugar.</h1>
-    <p>Portal do paciente/aluno com ofensivas e insígnias, painel da nutricionista e painel do personal trainer. Cadastro simples para os primeiros 150 usuários.</p>
-  </section>
-  <h2>Como você entra?</h2>
-  <div class="profile-grid" id="profiles">
-    ${[['paciente','Paciente / aluno','Seu treino, sua dieta, suas ofensivas','heart','ico-user'],
-       ['nutricionista','Nutricionista','Pacientes, plano alimentar e adesão','leaf','ico-nutri'],
-       ['personal','Personal trainer','Alunos, treinos, cargas e frequência','dumbbell','ico-personal']]
-      .map(([id,t,d,ic,cls]) => `
-      <button class="profile-card ${selectedProfile===id?'selected':''}" data-profile="${id}">
-        <span class="profile-ico ${cls}">${icon(ic)}</span>
-        <span><h3>${t}</h3><span class="muted small">${d}</span></span>
-      </button>`).join('')}
-  </div>
-  <form id="signup" class="card">
-    <div class="field"><label for="f-name">Nome</label><input id="f-name" required autocomplete="name" placeholder="Seu nome"></div>
-    <div class="field"><label for="f-email">E-mail</label><input id="f-email" type="email" required autocomplete="email" placeholder="voce@email.com"></div>
-    <button class="btn" type="submit">Entrar no portal</button>
-    <p class="muted small" style="text-align:center;margin:12px 0 0">Nesta versão o cadastro é local e demonstrativo. O login real entra com o banco de dados.</p>
-  </form>`;
-  $$('#profiles .profile-card').forEach(b => b.onclick = () => { selectedProfile = b.dataset.profile; renderLanding(); });
-  $('#signup').onsubmit = e => {
-    e.preventDefault();
-    S.user = { name: $('#f-name').value.trim(), email: $('#f-email').value.trim(), profile: selectedProfile };
-    S.theme = selectedProfile === 'nutricionista' ? 'nutri' : 'personal';
-    S.tab = selectedProfile === 'paciente' ? 'hoje' : 'painel';
-    save(); render();
-    toast('Bem-vindo ao FitClub, ' + S.user.name.split(' ')[0] + '!');
+  document.body.dataset.theme = 'personal';
+  const shell = inner => {
+    $('#app').innerHTML = `<section class="login-screen">${loginBg()}
+      <div class="login-card">
+        <div class="logo login-logo"><span class="logo-mark">${icon('bolt')}</span> FITCLUB</div>
+        ${inner}
+      </div>
+    </section>`;
   };
+  if (loginMode === 'created') {
+    shell(`
+      <p class="login-hint">Seu código de acesso. Guarde bem, é com ele que você entra.</p>
+      <div class="access-code" id="created-code">${createdCode}</div>
+      <button class="btn secondary" id="copy-code" type="button">Copiar código</button>
+      <button class="btn" id="enter-created" type="button">Entrar agora</button>`);
+    $('#copy-code').onclick = async () => {
+      try { await navigator.clipboard.writeText(createdCode); toast('Código copiado.'); }
+      catch { toast('Anote o código: ' + createdCode); }
+    };
+    $('#enter-created').onclick = () => { loginMode = 'code'; enterWithCode(createdCode); };
+    return;
+  }
+  if (loginMode === 'signup') {
+    shell(`
+      <form id="signup">
+        <div class="field"><label for="f-name">Nome</label>
+          <input id="f-name" required autocomplete="name" placeholder="Seu nome"></div>
+        <div class="field"><label for="f-email">E-mail</label>
+          <input id="f-email" type="email" required autocomplete="email" placeholder="voce@email.com"></div>
+        <div class="field"><label>Você é</label>
+          <div class="chips" id="signup-profiles">
+            ${[['paciente','Aluno / paciente'],['nutricionista','Nutricionista'],['personal','Personal']]
+              .map(([id,t]) => `<button type="button" class="chip ${signupProfile===id?'chip-on':''}" data-signup-profile="${id}">${t}</button>`).join('')}
+          </div></div>
+        <button class="btn" type="submit">Criar meu código</button>
+      </form>
+      <button class="login-link" id="back-login" type="button">Já tenho código</button>`);
+    $$('[data-signup-profile]').forEach(b => b.onclick = () => { signupProfile = b.dataset.signupProfile; renderLanding(); });
+    $('#back-login').onclick = () => { loginMode = 'code'; renderLanding(); };
+    $('#signup').onsubmit = e => {
+      e.preventDefault();
+      createdCode = generateCode();
+      S.accounts = S.accounts || {};
+      S.accounts[createdCode] = {
+        name: $('#f-name').value.trim(), email: $('#f-email').value.trim(),
+        profile: signupProfile, createdAt: todayKey()
+      };
+      save();
+      loginMode = 'created';
+      renderLanding();
+    };
+    return;
+  }
+  shell(`
+    <form id="code-login">
+      <div class="field"><label for="f-code">Seu ID de acesso</label>
+        <input id="f-code" class="code-input" required autocomplete="off" autocapitalize="characters"
+          spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14"></div>
+      <p class="login-error" id="login-error" role="alert"></p>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <button class="login-link" id="first-access" type="button">Primeiro acesso</button>`);
+  const input = $('#f-code');
+  input.oninput = () => {
+    const raw = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    input.value = [raw.slice(0,4), raw.slice(4,8), raw.slice(8,12)].filter(Boolean).join('-');
+    $('#login-error').textContent = '';
+  };
+  $('#first-access').onclick = () => { loginMode = 'signup'; renderLanding(); };
+  $('#code-login').onsubmit = e => {
+    e.preventDefault();
+    const code = normalizeCode(input.value);
+    if (code.replace(/-/g,'').length !== 12) {
+      $('#login-error').textContent = 'O ID tem 12 caracteres.';
+      return;
+    }
+    if (!enterWithCode(code)) $('#login-error').textContent = 'Código não encontrado neste aparelho.';
+  };
+  setTimeout(() => input.focus(), 60);
 }
 
 /* ---------- Shell ---------- */
@@ -227,7 +343,7 @@ function render(){
   </nav>`;
   $$('[data-theme-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; save(); render(); });
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); window.scrollTo(0,0); });
-  $('#logout').onclick = () => { if (confirm('Sair e voltar ao cadastro? Seus registros locais continuam salvos.')) { S.user = null; save(); render(); } };
+  $('#logout').onclick = () => { if (confirm('Sair? Para voltar, entre com seu código de acesso.')) { S.user = null; save(); render(); } };
   (views[S.tab] || viewHoje)($('#view'));
 }
 
@@ -239,12 +355,36 @@ function streakCard(kind, label){
     <div class="lbl">${label}</div><div class="dots">${dots}</div>
     <div class="lbl">recorde: ${S.streakBest[kind]}</div></div>`;
 }
+
+function recentBadgeSeal(){
+  const unlocked = BADGES.filter(b => S.badges[b[0]])
+    .sort((a,b) => String(S.badges[b[0]]).localeCompare(String(S.badges[a[0]])));
+  if (unlocked.length) {
+    const [id,name,,ic] = unlocked[0];
+    return `<button class="badge-seal" id="badge-seal" aria-label="Conquista recente: ${esc(name)}. Ver insígnias">
+      <span class="seal-medal">${icon(ic)}</span>
+      <span class="seal-text"><small>Conquista recente</small><strong>${esc(name)}</strong></span>
+    </button>`;
+  }
+  // Sem conquista ainda: mostra a próxima perto de desbloquear, sem fingir conquista.
+  const next = [
+    ['first-workout', S.workoutsTotal, 1, 'treino'],
+    ['creatine-7', S.streaks.creatine, 7, 'dias de creatina'],
+    ['water-10', S.streaks.water, 10, 'dias de água'],
+    ['streak-5', S.streaks.gym, 5, 'treinos seguidos']
+  ].map(([id,cur,goal,unit]) => ({ b: BADGES.find(x => x[0] === id), cur, goal, unit, ratio: cur / goal }))
+   .sort((a,b) => b.ratio - a.ratio)[0];
+  return `<button class="badge-seal next" id="badge-seal" aria-label="Próxima insígnia: ${esc(next.b[1])}. Ver insígnias">
+    <span class="seal-medal">${icon(next.b[3])}</span>
+    <span class="seal-text"><small>Próxima insígnia · ${next.cur}/${next.goal} ${next.unit}</small><strong>${esc(next.b[1])}</strong></span>
+  </button>`;
+}
 function viewHoje(el){
   const d = day(), w = todayWorkout(), first = S.user.name.split(' ')[0];
   const exTotal = w ? WORKOUTS[w].ex.length : 0;
   const exDone = w ? WORKOUTS[w].ex.filter(id => d.exDone[id]).length : 0;
   el.innerHTML = `
-  <h1>Olá, ${esc(first)}.</h1>
+  <div class="hoje-head"><h1>Olá, ${esc(first)}.</h1>${recentBadgeSeal()}</div>
   <div class="card"><div class="phrase">“${PHRASES[S.phraseIdx % PHRASES.length]}”</div>
     <button class="btn secondary small-btn" id="phrase" style="margin-top:12px">Outra frase</button></div>
   <div class="streak-row">
@@ -273,9 +413,13 @@ function viewHoje(el){
       <div class="mini-bar"><i style="width:${Math.min(d.water/3*100,100)}%"></i></div></div>
       <button class="btn secondary small-btn" id="water-add">+ 500 ml</button></div>
   </div>
-  <h2>Lembretes da rotina</h2>
-  <div class="card">${REMINDERS.map(r => `<div class="reminder"><span class="time">${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
+  <details class="card routine-details">
+    <summary>Rotina e lembretes</summary>
+    ${REMINDERS.map(r => `<div class="reminder"><span class="time">${r[0]}</span><span>${r[1]}</span></div>`).join('')}
+    ${S.user.code ? `<div class="reminder"><span class="time">ID</span><span>Seu código de acesso: <strong>${esc(S.user.code)}</strong></span></div>` : ''}
+  </details>`;
   $('#phrase').onclick = () => { S.phraseIdx++; save(); render(); };
+  const seal = $('#badge-seal'); if (seal) seal.onclick = () => { S.tab = 'progresso'; save(); render(); window.scrollTo(0,0); };
   const go = $('#go-treino'); if (go) go.onclick = () => { S.tab = 'treino'; save(); render(); };
   $$('[data-meal]').forEach(b => b.onclick = () => {
     const i = +b.dataset.meal;
@@ -513,21 +657,87 @@ function buildShareCard(w, minutes, img){
   $('#share-done').onclick = () => { S.tab = 'hoje'; save(); render(); };
 }
 
+/* ---------- Banco de alimentos + plano da nutricionista ----------
+   Base em assets/foods.js (FOODS): valores de referência por 100 g,
+   inspirados em TACO/IBGE. Plano prescrito persiste no localStorage. */
+const foodByName = name => FOODS.find(f => f[0] === name);
+const fmt1 = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
+const fmt0 = n => Math.round(n).toString();
+function foodNutrients(f, grams){
+  const k = grams / 100;
+  const v = i => f[i] == null ? null : f[i] * k;
+  return { kcal:v(2), prot:v(3), carb:v(4), fat:v(5), fiber:v(6),
+           sodium:v(7), potassium:v(8), calcium:v(9), iron:v(10), vitC:v(11) };
+}
+function sumNutrients(items){
+  const t = { kcal:0, prot:0, carb:0, fat:0, fiber:0 };
+  items.forEach(it => {
+    const f = foodByName(it.food); if (!f) return;
+    const n = foodNutrients(f, it.grams);
+    Object.keys(t).forEach(k => t[k] += n[k] || 0);
+  });
+  return t;
+}
+function defaultNutriPlan(){
+  const item = (food, grams) => ({ food, grams });
+  const sub = (food, grams, replaces) => ({ food, grams, replaces });
+  return { meals: [
+    { name:'Café da manhã', time:'07:00',
+      items:[item('Ovo mexido',150), item('Pão francês',50), item('Banana prata',100), item('Leite integral',200)],
+      subs:[sub('Tapioca (goma hidratada)',60,'Pão francês'), sub('Mamão papaia',150,'Banana prata')] },
+    { name:'Lanche no trabalho', time:'10:00',
+      items:[item('Whey protein (pó, média de rótulo)',30), item('Maçã',130)],
+      subs:[sub('Iogurte grego',170,'Whey protein (pó, média de rótulo)')] },
+    { name:'Almoço', time:'12:30',
+      items:[item('Arroz branco cozido',200), item('Feijão carioca cozido',150),
+             item('Peito de frango grelhado',150), item('Beterraba cozida',80), item('Alface',40), item('Tomate',60)],
+      subs:[sub('Sobrecoxa de frango assada',150,'Peito de frango grelhado'),
+            sub('Arroz integral cozido',200,'Arroz branco cozido'),
+            sub('Lentilha cozida',150,'Feijão carioca cozido')] },
+    { name:'Pré-treino', time:'17:30',
+      items:[item('Pão de forma integral',50), item('Pasta de amendoim integral',20), item('Mel',20), item('Banana prata',100)],
+      subs:[sub('Aveia em flocos',40,'Pão de forma integral')] },
+    { name:'Jantar pós-treino', time:'21:00',
+      items:[item('Macarrão cozido',220), item('Patinho grelhado',150), item('Brócolis cozido',100), item('Tomate',60)],
+      subs:[sub('Tilápia grelhada',180,'Patinho grelhado'), sub('Batata-doce cozida',250,'Macarrão cozido')] },
+    { name:'Antes de dormir', time:'22:30',
+      items:[item('Leite integral',250), item('Aveia em flocos',30), item('Leite em pó integral',20)],
+      subs:[sub('Iogurte natural integral',200,'Leite integral')] }
+  ]};
+}
+function nutriPlan(){
+  if (!S.nutriPlan || !Array.isArray(S.nutriPlan.meals)) { S.nutriPlan = defaultNutriPlan(); save(); }
+  return S.nutriPlan;
+}
+function mealTotalsLine(items){
+  const t = sumNutrients(items);
+  return `${fmt0(t.kcal)} kcal · P ${fmt1(t.prot)} g · C ${fmt1(t.carb)} g · G ${fmt1(t.fat)} g · fibra ${fmt1(t.fiber)} g`;
+}
+function dayTotals(){
+  return sumNutrients(nutriPlan().meals.flatMap(m => m.items));
+}
+
 /* ---------- Dieta ---------- */
 function viewDieta(el){
   const d = day();
+  const plan = nutriPlan(), tot = dayTotals();
   el.innerHTML = `<h1>Dieta do dia</h1>
   <div class="stat-grid">
-    <div class="stat"><div class="v">2.850</div><div class="l">kcal alvo / dia</div></div>
-    <div class="stat"><div class="v">~150 g</div><div class="l">proteína / dia</div></div>
+    <div class="stat"><div class="v">${fmt0(tot.kcal)}</div><div class="l">kcal do plano / dia</div></div>
+    <div class="stat"><div class="v">${fmt1(tot.prot)} g</div><div class="l">proteína / dia</div></div>
     <div class="stat"><div class="v">3,0 L</div><div class="l">água / dia</div></div>
     <div class="stat"><div class="v">R$ 350</div><div class="l">ticket / mês</div></div>
   </div>
-  <h2>Cardápio</h2>
-  <div class="card">${MEALS.map((m,i) => `<div class="meal">
-    <h3>${m[0]} · ${m[1]} ${d.meals.includes(i) ? '· ✓ feito' : ''}</h3>
-    <p style="margin:2px 0">${m[2]}</p><span class="muted small">${m[3]}</span></div>`).join('')}
-    <p class="muted small">Base limpa: arroz, feijão, frango, ovos, macarrão, beterraba, banana, leite e pão. Sem álcool; 2 dias do lixo por mês.</p></div>
+  <h2>Plano da nutricionista</h2>
+  <div class="card">${plan.meals.map((m,i) => `<div class="meal">
+    <h3>${m.time} · ${esc(m.name)} ${d.meals.includes(i) ? '· ✓ feito' : ''}</h3>
+    ${m.items.map(it => `<div class="food-line"><span>${esc(it.food)}</span><strong>${it.grams} g</strong></div>`).join('')}
+    <span class="muted small">${mealTotalsLine(m.items)}</span>
+    ${(m.subs || []).length ? `<div class="subs"><span class="subs-tag">Troca possível</span>
+      ${m.subs.map(sb => `<div class="food-line sub"><span>${esc(sb.food)}${sb.replaces ? ' <span class="muted">(no lugar de ' + esc(sb.replaces) + ')</span>' : ''}</span><strong>${sb.grams} g</strong></div>`).join('')}
+    </div>` : ''}
+  </div>`).join('')}
+    <p class="muted small">Valores nutricionais de referência (base brasileira tipo TACO/IBGE). Sem álcool; 2 dias do lixo por mês.</p></div>
   <h2>Lista de compras do ticket</h2>
   <div class="card">
     ${SHOPPING.map((item,i) => `<div class="check-row ${S.shopping[i]?'done':''}">
@@ -684,6 +894,119 @@ function viewMente(el){
 }
 
 /* ---------- Painéis profissionais ---------- */
+let foodSearch = '', selectedFood = null, foodGrams = 100, foodMealIdx = 2, foodReplaces = '';
+const normText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function foodDetailHtml(f, grams){
+  const n = foodNutrients(f, grams);
+  const cell = (label, val, unit) => `<div class="nutri-cell"><span>${label}</span><strong>${val == null ? '—' : fmt1(val) + ' ' + unit}</strong></div>`;
+  return `<div class="food-detail">
+    <h3>${esc(f[0])}</h3>
+    <span class="muted small">${esc(f[1])} · valores de referência por ${grams} g (base tipo TACO/IBGE)</span>
+    <div class="nutri-grid">
+      ${cell('Calorias', n.kcal, 'kcal')}${cell('Proteína', n.prot, 'g')}
+      ${cell('Carboidrato', n.carb, 'g')}${cell('Gordura', n.fat, 'g')}
+      ${cell('Fibra', n.fiber, 'g')}${cell('Sódio', n.sodium, 'mg')}
+      ${cell('Potássio', n.potassium, 'mg')}${cell('Cálcio', n.calcium, 'mg')}
+      ${cell('Ferro', n.iron, 'mg')}${cell('Vitamina C', n.vitC, 'mg')}
+    </div>
+  </div>`;
+}
+function nutriFoodBankHtml(){
+  const plan = nutriPlan(), tot = dayTotals();
+  const q = normText(foodSearch.trim());
+  const results = (q
+    ? FOODS.filter(f => normText(f[0]).includes(q) || normText(f[1]).includes(q))
+    : FOODS).slice(0, 14);
+  const meal = plan.meals[foodMealIdx] || plan.meals[0];
+  return `
+  <h2>Banco de alimentos</h2>
+  <div class="card">
+    <div class="field"><label for="food-q">Buscar alimento (${FOODS.length} na base brasileira)</label>
+      <input id="food-q" type="search" placeholder="Ex.: frango, feijão, banana, aveia" value="${esc(foodSearch)}"></div>
+    <div class="food-results">
+      ${results.length ? results.map(f => `<button type="button" class="food-result ${selectedFood === f[0] ? 'on' : ''}" data-food="${esc(f[0])}">
+        <span>${esc(f[0])}<small>${esc(f[1])}</small></span>
+        <strong>${fmt0(f[2])} kcal<small>P ${fmt1(f[3])} g /100 g</small></strong>
+      </button>`).join('') : '<p class="muted small">Nenhum alimento encontrado. Tente outro nome.</p>'}
+    </div>
+    ${selectedFood && foodByName(selectedFood) ? `
+    ${foodDetailHtml(foodByName(selectedFood), foodGrams)}
+    <div class="food-add-grid">
+      <div class="field"><label for="food-grams">Quantidade (g)</label>
+        <input id="food-grams" type="number" min="1" max="2000" step="5" value="${foodGrams}"></div>
+      <div class="field"><label for="food-meal">Refeição</label>
+        <select id="food-meal">${plan.meals.map((m,i) =>
+          `<option value="${i}" ${i === foodMealIdx ? 'selected' : ''}>${m.time} · ${esc(m.name)}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label for="food-replaces">Na substituição, troca por qual item? (opcional)</label>
+      <select id="food-replaces"><option value="">Sem item específico</option>
+      ${meal.items.map(it => `<option value="${esc(it.food)}" ${foodReplaces === it.food ? 'selected' : ''}>${esc(it.food)} (${it.grams} g)</option>`).join('')}
+      </select></div>
+    <div class="food-actions">
+      <button class="btn" id="food-add" type="button">Adicionar à refeição</button>
+      <button class="btn secondary" id="food-add-sub" type="button">Adicionar como substituição</button>
+    </div>` : '<p class="muted small">Toque em um alimento para ver macros e micronutrientes e adicionar ao plano.</p>'}
+  </div>
+  <h2>Plano do paciente · ${fmt0(tot.kcal)} kcal/dia</h2>
+  <p class="muted small">Proteína ${fmt1(tot.prot)} g · carboidrato ${fmt1(tot.carb)} g · gordura ${fmt1(tot.fat)} g · fibra ${fmt1(tot.fiber)} g. O paciente vê este plano, com as trocas, na aba Dieta.</p>
+  ${plan.meals.map((m,mi) => `<div class="card meal-edit">
+    <h3>${m.time} · ${esc(m.name)}</h3>
+    <span class="muted small">${mealTotalsLine(m.items)}</span>
+    ${m.items.map((it,ii) => `<div class="food-line">
+      <span>${esc(it.food)}</span>
+      <span class="food-line-actions"><strong>${it.grams} g</strong>
+      <button type="button" class="mini-x" data-remove-item="${mi}:${ii}" aria-label="Remover ${esc(it.food)}">×</button></span>
+    </div>`).join('') || '<p class="muted small">Sem itens ainda.</p>'}
+    ${(m.subs || []).length ? `<div class="subs"><span class="subs-tag">Substituições</span>
+      ${m.subs.map((sb,si) => `<div class="food-line sub">
+        <span>${esc(sb.food)}${sb.replaces ? ' <span class="muted">(no lugar de ' + esc(sb.replaces) + ')</span>' : ''}</span>
+        <span class="food-line-actions"><strong>${sb.grams} g</strong>
+        <button type="button" class="mini-x" data-remove-sub="${mi}:${si}" aria-label="Remover substituição ${esc(sb.food)}">×</button></span>
+      </div>`).join('')}</div>` : ''}
+  </div>`).join('')}`;
+}
+function bindNutriFoodBank(){
+  const q = $('#food-q'); if (!q) return;
+  q.oninput = () => {
+    foodSearch = q.value;
+    const pos = q.selectionStart;
+    render();
+    const nq = $('#food-q');
+    if (nq) { nq.focus(); nq.setSelectionRange(pos, pos); }
+  };
+  $$('[data-food]').forEach(b => b.onclick = () => { selectedFood = b.dataset.food; render(); });
+  const grams = $('#food-grams');
+  if (grams) grams.onchange = () => { foodGrams = Math.max(1, Math.min(2000, +grams.value || 100)); render(); };
+  const mealSel = $('#food-meal');
+  if (mealSel) mealSel.onchange = () => { foodMealIdx = +mealSel.value; foodReplaces = ''; render(); };
+  const repSel = $('#food-replaces');
+  if (repSel) repSel.onchange = () => { foodReplaces = repSel.value; };
+  const add = asSub => {
+    if (!selectedFood) return;
+    const g = Math.max(1, Math.min(2000, +($('#food-grams').value) || foodGrams || 100));
+    foodGrams = g;
+    const meal = nutriPlan().meals[foodMealIdx];
+    if (asSub) {
+      meal.subs = meal.subs || [];
+      meal.subs.push({ food: selectedFood, grams: g, replaces: $('#food-replaces').value || '' });
+      toast('Substituição adicionada em ' + meal.name + '.');
+    } else {
+      meal.items.push({ food: selectedFood, grams: g });
+      toast(selectedFood + ' adicionado em ' + meal.name + '.');
+    }
+    save(); render();
+  };
+  const addBtn = $('#food-add'); if (addBtn) addBtn.onclick = () => add(false);
+  const subBtn = $('#food-add-sub'); if (subBtn) subBtn.onclick = () => add(true);
+  $$('[data-remove-item]').forEach(b => b.onclick = () => {
+    const [mi,ii] = b.dataset.removeItem.split(':').map(Number);
+    nutriPlan().meals[mi].items.splice(ii, 1); save(); render();
+  });
+  $$('[data-remove-sub]').forEach(b => b.onclick = () => {
+    const [mi,si] = b.dataset.removeSub.split(':').map(Number);
+    nutriPlan().meals[mi].subs.splice(si, 1); save(); render();
+  });
+}
 function viewPainel(el){
   const nutri = S.user.profile === 'nutricionista';
   const people = nutri ? DEMO_PATIENTS : DEMO_STUDENTS;
@@ -708,18 +1031,20 @@ function viewPainel(el){
       <span class="muted small">Adesão ${p.adherence}%</span>` : ''}
       <div class="muted small">${p.note}</div></div></div>`).join('')}
   </div>
-  <h2>${nutri ? 'Plano alimentar padrão' : 'Treino da semana padrão'}</h2>
+  ${nutri ? nutriFoodBankHtml() : `
+  <h2>Treino da semana padrão</h2>
   <div class="card">
-    ${nutri
-      ? MEALS.map(m => `<div class="meal"><h3>${m[0]} · ${m[1]}</h3><p style="margin:2px 0">${m[2]}</p><span class="muted small">${m[3]}</span></div>`).join('')
-      : Object.entries(WORKOUTS).map(([name,w]) => `<div class="meal"><h3>${name}</h3>
-          <p style="margin:2px 0">${w.focus}</p><span class="muted small">${w.ex.map(id=>EX[id][0]).join(' · ')}</span></div>`).join('')}
-    <div class="field" style="margin-top:16px"><label for="plan-note">Anotações do profissional (salva neste aparelho)</label>
+    ${Object.entries(WORKOUTS).map(([name,w]) => `<div class="meal"><h3>${name}</h3>
+      <p style="margin:2px 0">${w.focus}</p><span class="muted small">${w.ex.map(id=>EX[id][0]).join(' · ')}</span></div>`).join('')}
+  </div>`}
+  <div class="card">
+    <div class="field"><label for="plan-note">Anotações do profissional (salva neste aparelho)</label>
     <textarea id="plan-note" rows="3" placeholder="Ajustes, observações, próximos passos...">${esc(nutri ? S.planNutri : S.planPersonal)}</textarea></div>
     <button class="btn" id="plan-save">Salvar anotações</button>
   </div>
   <div class="card"><h3>Próxima etapa: banco de dados</h3>
-    <p class="muted">Hoje o sistema roda com dados locais de demonstração. Com o Supabase, cada ${nutri ? 'paciente' : 'aluno'} real entra por convite, você acompanha os registros dele em tempo real e ele vê só o próprio portal.</p></div>`;
+    <p class="muted">Hoje o sistema roda com dados locais de demonstração. Com o Supabase, cada ${nutri ? 'paciente' : 'aluno'} real entra com o código dele, você acompanha os registros em tempo real e ele vê só o próprio portal.</p></div>`;
+  if (nutri) bindNutriFoodBank();
   $('#plan-save').onclick = () => {
     if (nutri) S.planNutri = $('#plan-note').value; else S.planPersonal = $('#plan-note').value;
     save(); toast('Anotações salvas neste aparelho.');
@@ -731,7 +1056,8 @@ function viewPainel(el){
   const q = new URLSearchParams(location.search);
   const demo = q.get('demo');
   if (demo && ['paciente','nutricionista','personal'].includes(demo)) {
-    S.user = { name:'Alexsander Demo', email:'demo@fitclub.local', profile:demo };
+    S.user = { name:'Alexsander Demo', email:'demo@fitclub.local', profile:demo,
+      code: demo === 'nutricionista' ? 'NUTR-DEM0-2026' : demo === 'personal' ? 'PERS-DEM0-2026' : 'ALUN-DEM0-2026' };
     S.theme = q.get('theme') || (demo === 'nutricionista' ? 'nutri' : 'personal');
     S.tab = q.get('tab') || (demo === 'paciente' ? 'hoje' : 'painel');
     save();
